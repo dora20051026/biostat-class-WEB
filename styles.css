@@ -1995,43 +1995,37 @@ html, body {
 
 
 /* ============================================================
-   Clean Flat + Soft Gallery Canvas Theme (High Readability)
+   Frosted Glass (Glassmorphism) Theme — High Readability
    ============================================================ */
 :root {
-  --oil-sky: #E6EFF5;
-  --oil-sage: #E7F1E9;
-  --oil-cream: #FAF3E0;
-  --oil-terra: #F6E4DF;
-  --oil-ivory: #FFFFFF;
-  --oil-ink: #111827;
-  --oil-muted: #475569;
-  --oil-stroke: #CBD5E1;
-  --oil-radius: 10px;
-  --oil-radius-sm: 7px;
+  --glass-bg: rgba(255, 255, 255, 0.68);
+  --glass-bg-strong: rgba(255, 255, 255, 0.80);
+  --glass-bg-soft: rgba(255, 255, 255, 0.52);
+  --glass-border: rgba(255, 255, 255, 0.86);
+  --glass-border-subtle: rgba(148, 163, 184, 0.35);
+  --glass-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
+  --glass-blur: blur(18px) saturate(145%);
+  --glass-ink: #0F172A;
+  --glass-muted: #475569;
+  --glass-radius: 16px;
+  --glass-radius-sm: 10px;
 }
 
-/* Quiet, uncluttered soft-pastel outer backdrop */
+/* Soft luminous pastel aurora backdrop for clean frosted glass refraction */
 html, body {
-  color: var(--oil-ink);
-  background-color: #F6F5F0;
+  color: var(--glass-ink);
+  background-color: #EEF3F7;
   background-image:
-    radial-gradient(circle at 8% 12%, rgba(220, 232, 240, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 92% 14%, rgba(221, 233, 223, 0.50) 0%, transparent 45%),
-    radial-gradient(circle at 12% 88%, rgba(242, 217, 210, 0.45) 0%, transparent 45%),
-    radial-gradient(circle at 90% 88%, rgba(248, 240, 220, 0.60) 0%, transparent 45%);
+    radial-gradient(ellipse 55% 50% at 10% 10%, rgba(186, 220, 240, 0.72) 0%, transparent 65%),
+    radial-gradient(ellipse 50% 48% at 90% 14%, rgba(190, 226, 208, 0.68) 0%, transparent 65%),
+    radial-gradient(ellipse 58% 52% at 16% 88%, rgba(236, 202, 198, 0.60) 0%, transparent 68%),
+    radial-gradient(ellipse 55% 50% at 86% 86%, rgba(244, 230, 198, 0.68) 0%, transparent 68%),
+    linear-gradient(135deg, #E8F1F8 0%, #EAF4EF 50%, #F7F1E8 100%);
   background-attachment: fixed;
 }
 
-/* Very subtle canvas weave (kept ultra-faint so it never distracts) */
 body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  z-index: 0;
-  opacity: 0.05;
-  mix-blend-mode: multiply;
-  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='180' height='180'><filter id='linen'><feTurbulence type='fractalNoise' baseFrequency='0.8' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='180' height='180' filter='url(%23linen)' opacity='0.5'/></svg>");
+  display: none;
 }
 
 .app-header,
@@ -2042,16 +2036,18 @@ body::before {
   z-index: 1;
 }
 
-/* Solid Crisp Header */
+/* Frosted Glass Sticky Header */
 .app-header {
-  background: #FFFFFF;
-  backdrop-filter: none;
-  border-bottom: 1.5px solid #CBD5E1;
+  background: rgba(255, 255, 255, 0.72);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
 }
 
 .main-nav {
-  background: #FCFBF8;
-  border-top: 1px solid #E2E8F0;
+  background: rgba(255, 255, 255, 0.45);
+  border-top: 1px solid rgba(148, 163, 184, 0.22);
 }
 
 .main-nav-inner {
@@ -2061,31 +2057,35 @@ body::before {
   flex-wrap: wrap;
 }
 
-/* Clean Solid Pastel Step Tabs with Sharp #111827 Text */
+/* Frosted Pastel Step Tabs */
 .nav-tab {
-  color: var(--oil-ink);
-  border: 1.5px solid #CBD5E1;
-  border-radius: var(--oil-radius-sm);
+  color: var(--glass-ink);
+  background: rgba(255, 255, 255, 0.56);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.82);
+  border-radius: var(--glass-radius-sm);
   padding: 8px 15px;
-  box-shadow: none !important;
-  transition: background-color 0.15s ease, border-color 0.15s ease;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
+  transition: transform 0.14s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.nav-tab[data-tab="data"] { background: #EDF4F8; }
-.nav-tab[data-tab="stats"] { background: #EEF5EF; }
-.nav-tab[data-tab="plot"] { background: #FCF7E8; }
-.nav-tab[data-tab="dashboard"] { background: #FAEEEA; }
+.nav-tab[data-tab="data"] { background: rgba(224, 240, 250, 0.65); }
+.nav-tab[data-tab="stats"] { background: rgba(224, 244, 232, 0.65); }
+.nav-tab[data-tab="plot"] { background: rgba(252, 244, 222, 0.68); }
+.nav-tab[data-tab="dashboard"] { background: rgba(248, 228, 226, 0.65); }
 
 .nav-tab:hover {
-  color: var(--oil-ink);
-  border-color: #64748B;
+  color: var(--glass-ink);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .nav-tab.active {
-  color: var(--oil-ink);
-  border-width: 2px;
-  border-color: #1E293B;
+  color: var(--glass-ink);
+  border-color: rgba(15, 23, 42, 0.35);
   font-weight: 700;
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
 }
 
 .nav-tab.active::after {
@@ -2093,18 +2093,18 @@ body::before {
 }
 
 .tab-step {
-  background: #FFFFFF;
-  color: var(--oil-ink);
-  border: 1px solid #94A3B8;
+  background: rgba(255, 255, 255, 0.88);
+  color: var(--glass-ink);
+  border: 1px solid rgba(148, 163, 184, 0.35);
 }
 
 .nav-tab.active .tab-step {
-  background: #1E293B;
+  background: #0F172A;
   color: #FFFFFF;
-  border-color: #1E293B;
+  border-color: #0F172A;
 }
 
-/* Solid White Flat Cards for Maximum Readability */
+/* Frosted Glass Cards, Sidebars & Stages */
 .card,
 .plot-sidebar,
 .plot-stage,
@@ -2112,15 +2112,17 @@ body::before {
 .step-confirm-bar,
 .synced-stats-banner,
 .dash-kpi-card {
-  background: #FFFFFF;
-  border: 1.5px solid #CBD5E1;
-  border-radius: var(--oil-radius);
-  box-shadow: none !important;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border: 1px solid var(--glass-border);
+  border-radius: var(--glass-radius);
+  box-shadow: var(--glass-shadow);
 }
 
 .dash-kpi-card:hover {
-  transform: none;
-  box-shadow: none !important;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
 }
 
 .sidebar-header,
@@ -2128,76 +2130,79 @@ body::before {
 .stage-toolbar,
 .stage-footnote,
 .plot-caption-box {
-  background: #FCFBF8;
-  border-color: #E2E8F0;
+  background: rgba(255, 255, 255, 0.48);
+  border-color: rgba(148, 163, 184, 0.25);
 }
 
-/* Clean Solid Pastel Buttons with High-Contrast Dark Text */
+/* Frosted Glass Buttons */
 .btn {
-  border: 1.5px solid #94A3B8;
-  border-radius: var(--oil-radius-sm);
-  color: var(--oil-ink);
-  box-shadow: none !important;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--glass-radius-sm);
+  color: var(--glass-ink);
+  backdrop-filter: blur(10px);
+  -webkit-backdrop-filter: blur(10px);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
 }
 
 .btn-primary {
-  background: #DCEBDF;
-  color: var(--oil-ink);
-  border-color: #7FA387;
+  background: rgba(208, 236, 220, 0.78);
+  color: var(--glass-ink);
+  border-color: rgba(127, 163, 135, 0.45);
 }
 
 .btn-primary:hover:not(:disabled) {
-  background: #CBE0CF;
-  color: var(--oil-ink);
+  background: rgba(190, 228, 206, 0.90);
+  color: var(--glass-ink);
 }
 
 .btn-secondary {
-  background: #E1ECF3;
-  color: var(--oil-ink);
-  border-color: #88A9BE;
+  background: rgba(214, 232, 244, 0.78);
+  color: var(--glass-ink);
+  border-color: rgba(136, 169, 190, 0.45);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: #D1E2ED;
-  color: var(--oil-ink);
+  background: rgba(196, 222, 238, 0.90);
+  color: var(--glass-ink);
 }
 
 .btn-ghost {
-  background: #FFFFFF;
-  color: var(--oil-ink);
-  border-color: #CBD5E1;
+  background: rgba(255, 255, 255, 0.62);
+  color: var(--glass-ink);
+  border-color: rgba(148, 163, 184, 0.35);
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: #F8FAFC;
-  color: var(--oil-ink);
+  background: rgba(255, 255, 255, 0.86);
+  color: var(--glass-ink);
 }
 
 #btn-download-png {
-  background: #F4DDD6;
-  border-color: #C7988A;
-  color: var(--oil-ink);
+  background: rgba(244, 216, 210, 0.82);
+  border-color: rgba(199, 152, 138, 0.45);
+  color: var(--glass-ink);
 }
 
 #btn-download-svg {
-  background: #F8EED6;
-  border-color: #CBB37A;
-  color: var(--oil-ink);
+  background: rgba(248, 236, 206, 0.82);
+  border-color: rgba(203, 179, 122, 0.45);
+  color: var(--glass-ink);
 }
 
-/* Crisp High-Contrast Statistical KPI Cards & Numbers */
+/* Frosted Statistical KPI Cards & Crisp JetBrains Mono Numbers */
 .stat-kpi-strip .stat-kpi {
-  background: #FFFFFF;
-  border-radius: var(--oil-radius-sm);
-  border-width: 2px;
-  border-style: solid;
-  box-shadow: none !important;
+  background: rgba(255, 255, 255, 0.76);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border-radius: var(--glass-radius-sm);
+  border: 1.5px solid rgba(255, 255, 255, 0.9);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
-.stat-kpi-strip .stat-kpi:nth-child(4n+1) { border-color: #96B8CE; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+2) { border-color: #97B89E; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+3) { border-color: #D8C082; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+4) { border-color: #D19F92; }
+.stat-kpi-strip .stat-kpi:nth-child(4n+1) { border-top: 3px solid #7FA8C4; }
+.stat-kpi-strip .stat-kpi:nth-child(4n+2) { border-top: 3px solid #7FB08E; }
+.stat-kpi-strip .stat-kpi:nth-child(4n+3) { border-top: 3px solid #D4B56A; }
+.stat-kpi-strip .stat-kpi:nth-child(4n+4) { border-top: 3px solid #CD8F82; }
 
 .stat-kpi-label,
 .kpi-label,
@@ -2227,69 +2232,77 @@ body::before {
 .apa-callout,
 .step-confirm-bar,
 .synced-stats-banner {
-  background: #FCFBF8;
-  border: 1.5px solid #CBD5E1;
-  border-left: 5px solid #6E9AB5;
+  background: rgba(255, 255, 255, 0.74);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 4px solid #6E9AB5;
 }
 
 .step-confirm-badge {
-  background: #1E293B;
+  background: #0F172A;
   color: #FFFFFF;
 }
 
 .method-btn {
-  background: #FFFFFF;
-  border: 1.5px solid #CBD5E1;
-  border-radius: var(--oil-radius-sm);
-  color: var(--oil-ink);
+  background: rgba(255, 255, 255, 0.58);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-radius: var(--glass-radius-sm);
+  color: var(--glass-ink);
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
 }
 
 .method-btn:hover {
-  background: #F8FAFC;
-  border-color: #94A3B8;
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(148, 163, 184, 0.45);
 }
 
 .method-btn.active {
-  background: #E7F1E9;
-  border-color: #1E293B;
-  border-width: 2px;
-  box-shadow: none !important;
+  background: rgba(220, 242, 228, 0.82);
+  border-color: rgba(15, 23, 42, 0.35);
+  border-width: 1.5px;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .method-btn.active .method-name {
   color: #0F172A;
 }
 
-/* Crisp Data Area & Pure White (#FFFFFF) Seaborn Plot Stage */
+/* Form Controls, Data Area & Pure White (#FFFFFF) Plot Stage */
+.select-input,
+.text-input {
+  background: rgba(255, 255, 255, 0.82);
+  border-color: rgba(148, 163, 184, 0.45);
+}
+
 .dropzone {
-  background: #FFFFFF;
-  border: 2px dashed #94A3B8;
-  border-radius: var(--oil-radius-sm);
+  background: rgba(255, 255, 255, 0.65);
+  border: 2px dashed rgba(100, 116, 139, 0.45);
+  border-radius: var(--glass-radius-sm);
 }
 
 .dropzone:hover,
 .dropzone.drag-over {
-  background: #F0F7F2;
-  border-color: #1E293B;
+  background: rgba(224, 244, 232, 0.65);
+  border-color: #0F172A;
 }
 
 .kpi-box {
-  background: #FFFFFF;
-  border: 1.5px solid #CBD5E1;
-  border-radius: var(--oil-radius-sm);
+  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-radius: var(--glass-radius-sm);
+  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
 }
 
 .table-scroll {
-  background: #FFFFFF;
-  border: 1.5px solid #CBD5E1;
-  border-radius: var(--oil-radius-sm);
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.32);
+  border-radius: var(--glass-radius-sm);
 }
 
 .data-table th,
 .pub-table thead th {
-  background: #F8FAFC;
-  color: #1E293B;
-  border-bottom: 1.5px solid #94A3B8;
+  background: rgba(241, 245, 249, 0.92);
+  color: #0F172A;
+  border-bottom: 1.5px solid rgba(148, 163, 184, 0.5);
 }
 
 .stage-canvas,
@@ -2301,12 +2314,14 @@ body::before {
 .plot-preview-img,
 .embedded-plot-wrap img {
   background: #FFFFFF;
-  border: 1.5px solid #CBD5E1;
-  box-shadow: none !important;
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
 }
 
 .app-footer {
-  background: #FFFFFF;
-  border-top: 1.5px solid #CBD5E1;
+  background: rgba(255, 255, 255, 0.65);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid rgba(255, 255, 255, 0.85);
   color: #475569;
 }
