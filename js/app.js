@@ -2897,8 +2897,8 @@
         return;
       }
 
-      if (e.key !== "Enter" && e.key !== "ArrowRight") return;
-      if (e.key === "ArrowRight" && (tag === "SELECT" || (tag === "INPUT" && (el.type || "").toLowerCase() === "range"))) return;
+      if (e.key !== "Enter" && e.key !== "ArrowRight" && e.key !== "End") return;
+      if ((e.key === "ArrowRight" || e.key === "End") && (tag === "SELECT" || (tag === "INPUT" && (el.type || "").toLowerCase() === "range"))) return;
       if (tag === "TEXTAREA" || tag === "A") return;
       if (tag === "INPUT" && !["checkbox", "radio", "range", "button", "submit"].includes((el.type || "").toLowerCase())) return;
       if (el && el.id === "dropzone") return;
