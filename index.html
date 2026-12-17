@@ -1,0 +1,1282 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BioStat Studio — 純前端生物統計分析與可投稿級繪圖平台</title>
+  <meta name="description" content="完全基於瀏覽器 Pyodide (pandas, scipy, seaborn, matplotlib) 的純前端生物統計分析與期刊級繪圖工具，無須後端伺服器，支援 GitHub Pages 部署。" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Noto+Sans+TC:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles.css" />
+  <!-- Chart.js for instant interactive dashboard charts -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js" defer></script>
+  <!-- SheetJS for client-side Excel (.xlsx / .xls) parsing -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" defer></script>
+  <!-- Pyodide WebAssembly Python Runtime -->
+  <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
+</head>
+<body>
+  <!-- Persistent Top Header -->
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <div class="brand-icon" aria-hidden="true">
+          <svg viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <rect width="28" height="28" rx="7" fill="url(#bioGrad)" />
+            <path d="M6.5 20.5H21.5" stroke="white" stroke-width="1.8" stroke-linecap="round" />
+            <path d="M7.5 18C9.8 18 10.5 9.5 14 9.5C17.5 9.5 18.2 18 20.5 18" stroke="white" stroke-width="2" stroke-linecap="round" />
+            <circle cx="14" cy="9.5" r="2.2" fill="#CCFBF1" />
+            <defs>
+              <linearGradient id="bioGrad" x1="0" y1="0" x2="28" y2="28" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#0F766E" />
+                <stop offset="1" stop-color="#1E40AF" />
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>BioStat Studio</h1>
+          <span class="brand-sub">純前端生物統計與期刊繪圖工作站 · 100% 瀏覽器本機運算</span>
+        </div>
+      </div>
+
+      <div class="header-controls">
+        <div id="dataset-pill" class="dataset-pill hidden" title="目前載入資料集">
+          <span class="pill-dot"></span>
+          <span id="dataset-pill-name">未載入資料</span>
+          <span id="dataset-pill-meta" class="pill-meta"></span>
+        </div>
+
+        <button id="btn-load-sample-header" class="btn btn-secondary btn-sm" disabled>
+          <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor"><path d="M3 4a2 2 0 012-2h6l4 4v10a2 2 0 01-2 2H5a2 2 0 01-2-2V4zm7-1v4h4l-4-4z"/></svg>
+          載入範例 CSV
+        </button>
+
+        <div id="engine-status" class="engine-badge status-loading" role="status" aria-live="polite">
+          <span class="spinner-dot"></span>
+          <span id="engine-status-text">初始化 Python 引擎...</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Primary Workspace Navigation -->
+    <nav class="main-nav" aria-label="主要功能頁籤">
+      <div class="main-nav-inner">
+        <button class="nav-tab active" data-tab="data" id="nav-tab-data">
+          <span class="tab-step">01</span>
+          <span>上傳與處理</span>
+        </button>
+        <button class="nav-tab" data-tab="stats" id="nav-tab-stats">
+          <span class="tab-step">02</span>
+          <span>統計檢定</span>
+        </button>
+        <button class="nav-tab" data-tab="plot" id="nav-tab-plot">
+          <span class="tab-step">03</span>
+          <span>畫布微調</span>
+        </button>
+        <button class="nav-tab" data-tab="dashboard" id="nav-tab-dashboard">
+          <span class="tab-step">04</span>
+          <span>互動儀表板</span>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <!-- Pyodide Loading Banner -->
+  <div id="pyodide-banner" class="pyodide-banner">
+    <div class="pyodide-banner-inner">
+      <div class="pyodide-banner-info">
+        <strong id="pyodide-progress-title">正在瀏覽器內啟動 Pyodide 科學運算環境...</strong>
+        <span id="pyodide-progress-detail">首次載入需下載 WebAssembly 套件（pandas、scipy、matplotlib、seaborn），完成後所有資料皆於本機處理，不傳送至任何伺服器。</span>
+      </div>
+      <div class="progress-track">
+        <div id="pyodide-progress-bar" class="progress-fill" style="width: 12%;"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Workflow Auto-Transition Loading Pill -->
+  <div id="workflow-loader" class="workflow-loader hidden" role="status" aria-live="polite">
+    <div class="spinner-ring spinner-ring-sm"></div>
+    <span id="workflow-loader-text">資料處理中...</span>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="toast-container" aria-live="polite"></div>
+
+  <!-- Main Workspace -->
+  <main class="workspace">
+
+    <!-- ==================== TAB 1: DATA UPLOAD & CLEANING ==================== -->
+    <section id="panel-data" class="tab-panel active">
+      <div class="top-data-grid">
+        <!-- Upload Card -->
+        <div class="card upload-card">
+          <div class="card-header">
+            <div>
+              <h2>資料匯入</h2>
+              <p class="card-subtitle">支援 CSV 與 Excel（.xlsx / .xls），資料完全留在瀏覽器記憶體中</p>
+            </div>
+          </div>
+
+          <div id="dropzone" class="dropzone" tabindex="0" role="button" aria-label="點擊或拖曳上傳 CSV 或 Excel 檔案">
+            <input type="file" id="file-input" accept=".csv,.xlsx,.xls,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" multiple hidden />
+            <div class="dropzone-icon">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+            </div>
+            <div class="dropzone-title">拖曳單個或多個 CSV / Excel 檔案至此，或 <span class="link-accent">瀏覽檔案</span></div>
+            <div class="dropzone-hint">支援一次選取多個檔案（可即時切換或縱向合併），自動偵測編碼與欄位型別</div>
+          </div>
+
+          <!-- Excel Multi-sheet Picker (shown only for multi-sheet workbooks) -->
+          <div id="excel-sheet-bar" class="sheet-bar hidden">
+            <label for="excel-sheet-select">Excel 工作表：</label>
+            <select id="excel-sheet-select" class="select-input"></select>
+          </div>
+
+          <!-- Multi-file Interactive List (click name to switch, click × to delete directly) -->
+          <div id="multi-file-bar" class="multi-file-bar hidden">
+            <div class="multi-file-header">
+              <span class="multi-file-title">已上傳檔案（點擊切換，點擊 × 直接刪除）：</span>
+              <div class="multi-file-actions">
+                <button id="btn-merge-datasets" class="btn btn-secondary btn-sm hidden" type="button">縱向合併全部</button>
+                <button id="btn-clear-datasets" class="btn btn-ghost btn-sm hidden" type="button">全部清空</button>
+              </div>
+            </div>
+            <div id="multi-file-list" class="multi-file-list"></div>
+          </div>
+
+          <div class="upload-actions">
+            <button id="btn-load-sample" class="btn btn-primary" disabled>
+              一鍵載入內建臨床試驗範例資料（N = 120）
+            </button>
+            <a href="./sample_clinical_trial.csv" download="sample_clinical_trial.csv" class="btn btn-ghost btn-sm">
+              下載範例 CSV
+            </a>
+          </div>
+        </div>
+
+        <!-- Dataset KPI Overview -->
+        <div class="card kpi-card">
+          <div class="card-header">
+            <div>
+              <h2>資料集摘要</h2>
+              <p id="dataset-status-sub" class="card-subtitle">尚未載入資料集</p>
+            </div>
+            <div class="header-actions">
+              <button id="btn-export-clean-csv" class="btn btn-secondary btn-sm" disabled>匯出清理後 CSV</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <span class="kpi-label">樣本列數 (Rows)</span>
+              <span id="kpi-rows" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">欄位總數 (Cols)</span>
+              <span id="kpi-cols" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box kpi-num">
+              <span class="kpi-label">數值欄位</span>
+              <span id="kpi-numeric" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box kpi-cat">
+              <span class="kpi-label">類別欄位</span>
+              <span id="kpi-categorical" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box kpi-miss">
+              <span class="kpi-label">總缺失值 (NA)</span>
+              <span id="kpi-missing" class="kpi-value">—</span>
+            </div>
+            <div class="kpi-box">
+              <span class="kpi-label">完整觀測列</span>
+              <span id="kpi-complete" class="kpi-value">—</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Step 1 Confirmation Bar (review data before jumping to Step 2) -->
+      <div id="step1-next-bar" class="card step-confirm-bar hidden">
+        <div class="step-confirm-info">
+          <span class="step-confirm-badge">步驟 01 完成</span>
+          <span id="step1-next-text">資料已完成欄位辨識與預設缺失值處理，檢視下方摘要後即可前往統計檢定。</span>
+        </div>
+        <button id="btn-confirm-step1" class="btn btn-primary" type="button">確認並前往「02. 統計檢定」→ (Enter)</button>
+      </div>
+
+      <!-- Cleaning & Schema Row -->
+      <div id="data-workspace" class="data-workspace hidden">
+        <div class="clean-schema-grid">
+          <!-- Missing Value Treatment Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>缺失值處理與資料清理</h2>
+                <p class="card-subtitle">可選擇刪除含缺失值列，或針對數值／類別欄位進行統計填補</p>
+              </div>
+            </div>
+
+            <div class="form-stack">
+              <div class="form-group">
+                <label for="clean-strategy">處理策略</label>
+                <select id="clean-strategy" class="select-input">
+                  <option value="drop_rows">刪除含有缺失值的列（Listwise Deletion）</option>
+                  <option value="impute_auto">智慧填補（數值填中位數、類別填眾數）</option>
+                  <option value="impute_mean">數值欄位以平均數填補（Mean）</option>
+                  <option value="impute_median">數值欄位以中位數填補（Median）</option>
+                  <option value="impute_mode">以眾數填補（Mode，適用數值與類別）</option>
+                  <option value="impute_constant">以自訂常數填補（Constant）</option>
+                </select>
+              </div>
+
+              <div id="clean-constant-wrap" class="form-group hidden">
+                <label for="clean-constant-val">自訂填補值</label>
+                <input type="text" id="clean-constant-val" class="text-input" placeholder="例如：0 或 Unknown" />
+              </div>
+
+              <div class="form-group">
+                <label for="clean-scope">套用範圍</label>
+                <select id="clean-scope" class="select-input">
+                  <option value="all">全部欄位</option>
+                  <option value="selected">僅套用於下方勾選欄位</option>
+                </select>
+              </div>
+
+              <div id="clean-col-picker" class="col-checkbox-list hidden"></div>
+
+              <div class="btn-row">
+                <button id="btn-apply-clean" class="btn btn-primary">套用清理</button>
+                <button id="btn-reset-data" class="btn btn-secondary">還原原始資料</button>
+              </div>
+
+              <div id="clean-log" class="clean-log">
+                <div class="clean-log-title">清理紀錄</div>
+                <ul id="clean-log-list">
+                  <li class="muted">尚無清理操作</li>
+                </ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- Auto-Detected Column Schema Card -->
+          <div class="card">
+            <div class="card-header">
+              <div>
+                <h2>欄位自動辨識與型別管理</h2>
+                <p class="card-subtitle">系統已自動辨識數值／類別型別，您亦可手動切換以符合統計需求</p>
+              </div>
+            </div>
+
+            <div class="table-scroll schema-table-wrap">
+              <table class="data-table" id="schema-table">
+                <thead>
+                  <tr>
+                    <th>欄位名稱</th>
+                    <th>變數型別</th>
+                    <th class="num-col">有效數</th>
+                    <th class="num-col">缺失值 (%)</th>
+                    <th class="num-col">唯一值</th>
+                    <th>範例值</th>
+                  </tr>
+                </thead>
+                <tbody id="schema-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+
+        <!-- Paginated Data Preview Card -->
+        <div class="card preview-card">
+          <div class="card-header">
+            <div>
+              <h2>資料表預覽</h2>
+              <p id="preview-meta" class="card-subtitle">顯示目前工作資料表內容（缺失值以橙色標籤標示）</p>
+            </div>
+            <div class="preview-toolbar">
+              <label class="checkbox-inline">
+                <input type="checkbox" id="preview-only-missing" />
+                <span>僅顯示含缺失值的列</span>
+              </label>
+              <div class="pagination">
+                <button id="btn-page-prev" class="btn btn-ghost btn-sm" disabled>上一頁</button>
+                <span id="page-indicator" class="page-indicator">1 / 1</span>
+                <button id="btn-page-next" class="btn btn-ghost btn-sm" disabled>下一頁</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="table-scroll preview-table-wrap">
+            <table class="data-table mono-cells" id="preview-table">
+              <thead id="preview-thead"></thead>
+              <tbody id="preview-tbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 2: STATISTICAL ANALYSIS ==================== -->
+    <section id="panel-stats" class="tab-panel">
+      <div id="stats-empty-guard" class="empty-state card">
+        <div class="empty-icon">∑</div>
+        <h3>請先載入資料集以進行統計分析</h3>
+        <p>您可以前往「資料上傳與清理」上傳 CSV / Excel，或直接一鍵載入內建臨床試驗範例資料。</p>
+        <button class="btn btn-primary btn-load-sample-inline">一鍵載入範例資料</button>
+      </div>
+
+      <div id="stats-workspace" class="stats-workspace hidden">
+        <!-- Test Selector Bar -->
+        <div class="card stats-nav-card">
+          <div class="stats-method-tabs" role="tablist" aria-label="統計方法選擇">
+            <button class="method-btn active" data-method="desc">
+              <span class="method-name">描述統計 &amp; 常態性</span>
+              <span class="method-desc">Mean · SD · Median · Shapiro-Wilk</span>
+            </button>
+            <button class="method-btn" data-method="ttest">
+              <span class="method-name">有母數：t 檢定</span>
+              <span class="method-desc">Welch / Student 獨立 · Paired 相依</span>
+            </button>
+            <button class="method-btn" data-method="anova">
+              <span class="method-name">有母數：One-way ANOVA</span>
+              <span class="method-desc">單因子變異數分析 + Tukey HSD</span>
+            </button>
+            <button class="method-btn" data-method="nonparam">
+              <span class="method-name">無母數檢定</span>
+              <span class="method-desc">Mann-Whitney · Wilcoxon · Kruskal-Wallis</span>
+            </button>
+            <button class="method-btn" data-method="chisq">
+              <span class="method-name">卡方 / Fisher 檢定</span>
+              <span class="method-desc">列聯表 χ² · Yates · Fisher 精確</span>
+            </button>
+            <button class="method-btn" data-method="pearson">
+              <span class="method-name">相關分析</span>
+              <span class="method-desc">Pearson (有母數) · Spearman (無母數)</span>
+            </button>
+            <button class="method-btn" data-method="km">
+              <span class="method-name">KM 存活分析 (OS)</span>
+              <span class="method-desc">Overall Survival · Log-rank · Risk Table</span>
+            </button>
+            <button class="method-btn" data-method="cox">
+              <span class="method-name">Cox 比例風險迴歸</span>
+              <span class="method-desc">單／多變量 HR (95% CI) · C-index · Forest</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Parameter Configuration Card -->
+        <div class="card stats-config-card">
+          <!-- Descriptive Params -->
+          <div id="params-desc" class="params-pane active">
+            <div class="params-grid">
+              <div class="form-group">
+                <label for="desc-group">分組變數（選填，類別欄位）</label>
+                <select id="desc-group" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="desc-var">指定變數（留空則分析全部欄位）</label>
+                <select id="desc-var" class="select-input"></select>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-desc" class="btn btn-primary">執行描述統計</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Parametric t-test Params (Independent Welch/Student & Paired) -->
+          <div id="params-ttest" class="params-pane">
+            <div class="params-grid params-grid-5">
+              <div class="form-group">
+                <label for="ttest-mode">檢定類型</label>
+                <select id="ttest-mode" class="select-input">
+                  <option value="welch">獨立樣本 Welch t-test（預設）</option>
+                  <option value="student">獨立樣本 Student t-test（等變異數）</option>
+                  <option value="paired">相依樣本 Paired t-test（前後測）</option>
+                </select>
+              </div>
+              <div id="ttest-ind-outcome-wrap" class="form-group">
+                <label for="ttest-outcome">依變數（數值欄位）</label>
+                <select id="ttest-outcome" class="select-input"></select>
+              </div>
+              <div id="ttest-ind-group-wrap" class="form-group">
+                <label for="ttest-group">分組變數（類別欄位）</label>
+                <select id="ttest-group" class="select-input"></select>
+              </div>
+              <div id="ttest-ind-g1-wrap" class="form-group">
+                <label for="ttest-g1">組別 1</label>
+                <select id="ttest-g1" class="select-input"></select>
+              </div>
+              <div id="ttest-ind-g2-wrap" class="form-group">
+                <label for="ttest-g2">組別 2</label>
+                <select id="ttest-g2" class="select-input"></select>
+              </div>
+              <div id="ttest-pair-1-wrap" class="form-group hidden">
+                <label for="ttest-pair1">配對變數 1（數值，如 Baseline）</label>
+                <select id="ttest-pair1" class="select-input"></select>
+              </div>
+              <div id="ttest-pair-2-wrap" class="form-group hidden">
+                <label for="ttest-pair2">配對變數 2（數值，如 Week 12）</label>
+                <select id="ttest-pair2" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="ttest-alt">對立假設</label>
+                <select id="ttest-alt" class="select-input">
+                  <option value="two-sided">雙尾（μ₁ ≠ μ₂）</option>
+                  <option value="greater">右尾（μ₁ &gt; μ₂）</option>
+                  <option value="less">左尾（μ₁ &lt; μ₂）</option>
+                </select>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-ttest" class="btn btn-primary">執行 t 檢定</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Non-Parametric Tests Params -->
+          <div id="params-nonparam" class="params-pane">
+            <div class="params-grid params-grid-5">
+              <div class="form-group">
+                <label for="np-mode">無母數方法</label>
+                <select id="np-mode" class="select-input">
+                  <option value="mann_whitney">Mann-Whitney U（兩獨立組）</option>
+                  <option value="wilcoxon">Wilcoxon Signed-Rank（兩相依樣本）</option>
+                  <option value="kruskal">Kruskal-Wallis H + Dunn's（多組）</option>
+                </select>
+              </div>
+              <div id="np-outcome-wrap" class="form-group">
+                <label for="np-outcome">依變數（數值欄位）</label>
+                <select id="np-outcome" class="select-input"></select>
+              </div>
+              <div id="np-group-wrap" class="form-group">
+                <label for="np-group">分組變數（類別欄位）</label>
+                <select id="np-group" class="select-input"></select>
+              </div>
+              <div id="np-g1-wrap" class="form-group">
+                <label for="np-g1">組別 1</label>
+                <select id="np-g1" class="select-input"></select>
+              </div>
+              <div id="np-g2-wrap" class="form-group">
+                <label for="np-g2">組別 2</label>
+                <select id="np-g2" class="select-input"></select>
+              </div>
+              <div id="np-pair1-wrap" class="form-group hidden">
+                <label for="np-pair1">配對變數 1（數值）</label>
+                <select id="np-pair1" class="select-input"></select>
+              </div>
+              <div id="np-pair2-wrap" class="form-group hidden">
+                <label for="np-pair2">配對變數 2（數值）</label>
+                <select id="np-pair2" class="select-input"></select>
+              </div>
+              <div id="np-alt-wrap" class="form-group">
+                <label for="np-alt">對立假設</label>
+                <select id="np-alt" class="select-input">
+                  <option value="two-sided">雙尾檢定</option>
+                  <option value="greater">右尾（組 1 &gt; 組 2）</option>
+                  <option value="less">左尾（組 1 &lt; 組 2）</option>
+                </select>
+              </div>
+              <div id="np-dunn-wrap" class="form-group checkbox-align hidden">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="np-dunn" checked />
+                  <span>計算 Dunn's 事後比較 (Bonferroni)</span>
+                </label>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-nonparam" class="btn btn-primary">執行無母數檢定</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- One-way ANOVA Params -->
+          <div id="params-anova" class="params-pane">
+            <div class="params-grid">
+              <div class="form-group">
+                <label for="anova-outcome">依變數（數值欄位）</label>
+                <select id="anova-outcome" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="anova-group">分組因子（類別欄位，需 ≥ 2 組）</label>
+                <select id="anova-group" class="select-input"></select>
+              </div>
+              <div class="form-group checkbox-align">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="anova-tukey" checked />
+                  <span>計算 Tukey HSD 事後多重比較</span>
+                </label>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-anova" class="btn btn-primary">執行 One-way ANOVA</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Chi-square Params -->
+          <div id="params-chisq" class="params-pane">
+            <div class="params-grid">
+              <div class="form-group">
+                <label for="chisq-row">列變數（Row，類別欄位）</label>
+                <select id="chisq-row" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="chisq-col">欄變數（Column，類別欄位）</label>
+                <select id="chisq-col" class="select-input"></select>
+              </div>
+              <div class="form-group checkbox-align">
+                <label class="checkbox-inline">
+                  <input type="checkbox" id="chisq-yates" />
+                  <span>主要檢定啟用 Yates 連續性校正（2×2 表亦會同步顯示兩種結果與 Fisher 檢定）</span>
+                </label>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-chisq" class="btn btn-primary">執行卡方檢定</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Correlation Params (Pearson & Spearman) -->
+          <div id="params-pearson" class="params-pane">
+            <div class="params-grid">
+              <div class="form-group">
+                <label for="corr-method">相關類型</label>
+                <select id="corr-method" class="select-input">
+                  <option value="pearson">Pearson 線性相關（有母數）</option>
+                  <option value="spearman">Spearman 等級相關（無母數）</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="pearson-mode">分析模式</label>
+                <select id="pearson-mode" class="select-input">
+                  <option value="pairwise">雙變數精確檢定（r, p, 95% CI）</option>
+                  <option value="matrix">多變數相關係數與 p 值矩陣</option>
+                </select>
+              </div>
+              <div id="pearson-pair-x-wrap" class="form-group">
+                <label for="pearson-x">變數 X（數值欄位）</label>
+                <select id="pearson-x" class="select-input"></select>
+              </div>
+              <div id="pearson-pair-y-wrap" class="form-group">
+                <label for="pearson-y">變數 Y（數值欄位）</label>
+                <select id="pearson-y" class="select-input"></select>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-pearson" class="btn btn-primary">執行相關分析</button>
+              </div>
+            </div>
+            <div id="pearson-matrix-cols-wrap" class="matrix-picker hidden">
+              <label class="picker-label">勾選欲納入相關矩陣的數值欄位（至少 2 個）：</label>
+              <div id="pearson-matrix-cols" class="col-checkbox-list horizontal"></div>
+            </div>
+          </div>
+
+          <!-- Kaplan-Meier Survival Params -->
+          <div id="params-km" class="params-pane">
+            <div class="params-grid params-grid-5">
+              <div class="form-group">
+                <label for="km-time">存活時間欄位（數值，如 OS_Months）</label>
+                <select id="km-time" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="km-event">事件狀態欄位（如 OS_Status）</label>
+                <select id="km-event" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="km-event-val">發生事件代表值（如 1）</label>
+                <input type="text" id="km-event-val" class="text-input" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="km-group">分組比較變數（選填）</label>
+                <select id="km-group" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="km-palette">曲線配色</label>
+                <select id="km-palette" class="select-input">
+                  <option value="impressionist" selected>淡色印象派油畫 (預設)</option>
+                  <option value="npg">Nature (NPG)</option>
+                  <option value="lancet">The Lancet</option>
+                  <option value="nejm">NEJM</option>
+                  <option value="aaas">Science (AAAS)</option>
+                  <option value="okabe_ito">Okabe-Ito</option>
+                </select>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-km" class="btn btn-primary">執行 KM 存活分析</button>
+              </div>
+            </div>
+            <div class="km-opts-row">
+              <label class="checkbox-inline"><input type="checkbox" id="km-ci" checked /><span>顯示 95% 信賴區間陰影 (Log-log CI)</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="km-censor" checked /><span>顯示設限 (+) 標記</span></label>
+              <label class="checkbox-inline"><input type="checkbox" id="km-risk" checked /><span>顯示風險人數表 (Number at Risk)</span></label>
+            </div>
+          </div>
+
+          <!-- Cox Proportional Hazards Params -->
+          <div id="params-cox" class="params-pane">
+            <div class="params-grid params-grid-5">
+              <div class="form-group">
+                <label for="cox-time">存活時間欄位（數值，如 OS_Months）</label>
+                <select id="cox-time" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="cox-event">事件狀態欄位（如 OS_Status）</label>
+                <select id="cox-event" class="select-input"></select>
+              </div>
+              <div class="form-group">
+                <label for="cox-event-val">發生事件代表值（如 1）</label>
+                <input type="text" id="cox-event-val" class="text-input" value="1" />
+              </div>
+              <div class="form-group">
+                <label for="cox-ties">同時間事件處理 (Ties)</label>
+                <select id="cox-ties" class="select-input">
+                  <option value="efron" selected>Efron（R coxph 預設）</option>
+                  <option value="breslow">Breslow（SPSS 預設）</option>
+                </select>
+              </div>
+              <div class="form-group param-action">
+                <button id="btn-run-cox" class="btn btn-primary">執行 Cox 迴歸</button>
+              </div>
+            </div>
+            <div class="matrix-picker">
+              <label class="picker-label">勾選納入模型之共變項（Covariates，類別欄位將自動以首個水準為 Reference 進行虛擬編碼）：</label>
+              <div id="cox-covariates" class="col-checkbox-list horizontal"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Step 2 Confirmation Bar (review statistical results before jumping to Step 3) -->
+        <div id="step2-next-bar" class="card step-confirm-bar hidden">
+          <div class="step-confirm-info">
+            <span class="step-confirm-badge">步驟 02 完成</span>
+            <span id="step2-next-text">已完成統計檢定並同步備妥預設圖表，檢視下方結果後即可前往畫布微調。</span>
+          </div>
+          <button id="btn-confirm-step2" class="btn btn-primary" type="button">確認並前往「03. 畫布微調」→ (Enter)</button>
+        </div>
+
+        <!-- Statistical Results Output Area -->
+        <div id="stats-results" class="stats-results">
+          <div class="card result-placeholder">
+            <p>設定上方變數參數後點擊「執行」，結果將以標準期刊表格與 APA 格式呈現。</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 3: PUBLICATION-READY PLOTTING ==================== -->
+    <section id="panel-plot" class="tab-panel">
+      <div id="plot-empty-guard" class="empty-state card">
+        <div class="empty-icon">📊</div>
+        <h3>請先載入資料集以建立可投稿級圖表</h3>
+        <p>支援 seaborn 盒鬚圖、散佈圖與長條圖，並可即時調整字型、字級、座標軸刻度與期刊配色。</p>
+        <button class="btn btn-primary btn-load-sample-inline">一鍵載入範例資料</button>
+      </div>
+
+      <div id="plot-synced-stats" class="card synced-stats-banner hidden">
+        <div class="synced-stats-body">
+          <div class="synced-stats-badge" id="plot-synced-title">最新統計檢定結果</div>
+          <div id="plot-synced-apa" class="synced-stats-text"></div>
+        </div>
+        <button id="btn-back-to-stats" class="btn btn-secondary btn-sm" type="button">查看完整檢定報表</button>
+      </div>
+
+      <div id="plot-workspace" class="plot-workspace hidden">
+        <!-- Left Real-Time Control Panel -->
+        <aside class="plot-sidebar card">
+          <div class="sidebar-header">
+            <h2>即時繪圖參數面板</h2>
+            <label class="toggle-inline" title="調整參數後自動重新繪圖">
+              <input type="checkbox" id="plot-auto-render" checked />
+              <span>即時更新</span>
+            </label>
+          </div>
+
+          <div class="sidebar-scroll">
+            <!-- Section 1: Chart Type & Variables -->
+            <div class="ctrl-section">
+              <div class="ctrl-section-title">圖表類型與變數（24 種 Seaborn + KM）</div>
+              <div class="form-group">
+                <label for="plot-type-select">選擇圖形（依 6 大家族分類）</label>
+                <select id="plot-type-select" class="select-input">
+                  <option value="barplot">Bar Plot (長條圖 + 誤差線)</option>
+                </select>
+              </div>
+
+              <div id="plot-auto-vars-hint" class="auto-vars-hint hidden">
+                此圖形將自動選取資料集內的所有數值欄位進行運算繪製。
+              </div>
+
+              <div class="ctrl-grid-2" id="plot-xy-grid">
+                <div class="form-group" id="plot-x-wrap">
+                  <label for="plot-x" id="plot-x-label">X 軸（類別）</label>
+                  <select id="plot-x" class="select-input"></select>
+                </div>
+                <div class="form-group" id="plot-y-wrap">
+                  <label for="plot-y" id="plot-y-label">Y 軸（數值）</label>
+                  <select id="plot-y" class="select-input"></select>
+                </div>
+              </div>
+
+              <div class="form-group" id="plot-hue-wrap">
+                <label for="plot-hue" id="plot-hue-label">第二分組配色 Hue（選填）</label>
+                <select id="plot-hue" class="select-input"></select>
+              </div>
+
+              <!-- Accordion: Advanced Settings for Current Plot -->
+              <details id="plot-advanced-accordion" class="ctrl-accordion" open>
+                <summary class="ctrl-accordion-summary">進階設定（當前圖形專屬參數）</summary>
+                <div class="ctrl-accordion-body">
+
+                  <!-- Bar-specific 8-point fine tuning -->
+                  <div id="opts-bar" class="chart-opts hidden">
+                    <div class="ctrl-grid-2">
+                      <div class="form-group">
+                        <label for="bar-estimator">長條代表數值 (estimator)</label>
+                        <select id="bar-estimator" class="select-input">
+                          <option value="mean" selected>mean（平均值）</option>
+                          <option value="median">median（中位數）</option>
+                        </select>
+                      </div>
+                      <div class="form-group">
+                        <label for="bar-errorbar">誤差線種類 (errorbar)</label>
+                        <select id="bar-errorbar" class="select-input">
+                          <option value="ci95" selected>95% CI（預設，非 SEM）</option>
+                          <option value="se">SEM（標準誤）</option>
+                          <option value="sd">SD（標準差）</option>
+                          <option value="none">無</option>
+                        </select>
+                      </div>
+                    </div>
+                    <div class="bar-eb-note">註：預設誤差線為 <strong>95% CI（非 SEM）</strong>，切換後下方圖說將同步更新。</div>
+
+                    <div class="ctrl-grid-2">
+                      <div class="form-group slider-group">
+                        <label for="bar-capsize">帽寬 capsize <span id="val-bar-capsize" class="slider-val">0.15</span></label>
+                        <input type="range" id="bar-capsize" min="0" max="0.5" step="0.05" value="0.15" />
+                      </div>
+                      <div class="form-group slider-group">
+                        <label for="bar-err-lw">誤差線粗細 <span id="val-bar-err-lw" class="slider-val">1.5</span></label>
+                        <input type="range" id="bar-err-lw" min="1" max="3" step="0.5" value="1.5" />
+                      </div>
+                    </div>
+
+                    <div class="form-group slider-group">
+                      <label for="bar-width">長條寬度 width <span id="val-bar-width" class="slider-val">0.65</span></label>
+                      <input type="range" id="bar-width" min="0.3" max="0.9" step="0.05" value="0.65" />
+                    </div>
+
+                    <div class="ctrl-grid-2">
+                      <div class="form-group">
+                        <label for="bar-hatch">黑白印刷花紋 (hatch)</label>
+                        <select id="bar-hatch" class="select-input">
+                          <option value="" selected>無花紋</option>
+                          <option value="//">斜線 //</option>
+                          <option value="xx">交叉網格 xx</option>
+                          <option value="..">點狀 ..</option>
+                        </select>
+                      </div>
+                      <div class="form-group" style="justify-content: flex-end; padding-bottom: 4px;">
+                        <label class="checkbox-inline" title="切換實心填色或黑白外框 (fill=False)">
+                          <input type="checkbox" id="bar-fill" checked />
+                          <span>實心填色（取消為黑白外框）</span>
+                        </label>
+                      </div>
+                    </div>
+
+                    <div class="check-grid">
+                      <label class="checkbox-inline"><input type="checkbox" id="bar-points" /><span>疊加原始數據點</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="bar-values" checked /><span>標示數值標籤</span></label>
+                    </div>
+
+                    <!-- Category Order (Drag & Drop + Up/Down) -->
+                    <div class="sub-panel-box">
+                      <div class="sub-panel-title">X 軸組別順序 (order · 可拖曳或上下移動)</div>
+                      <ul id="bar-order-list" class="order-list"></ul>
+                    </div>
+
+                    <!-- Significance Brackets Tool -->
+                    <div class="sub-panel-box" id="bar-sig-tool">
+                      <div class="sub-panel-title">顯著性標示工具 (Significance Brackets)</div>
+                      <div class="ctrl-grid-3">
+                        <div class="form-group">
+                          <label for="sig-group-a">組別 A</label>
+                          <select id="sig-group-a" class="select-input"></select>
+                        </div>
+                        <div class="form-group">
+                          <label for="sig-group-b">組別 B</label>
+                          <select id="sig-group-b" class="select-input"></select>
+                        </div>
+                        <div class="form-group">
+                          <label for="sig-symbol">標示</label>
+                          <select id="sig-symbol" class="select-input">
+                            <option value="*">*</option>
+                            <option value="**">**</option>
+                            <option value="***">***</option>
+                            <option value="ns">ns</option>
+                          </select>
+                        </div>
+                      </div>
+                      <div class="btn-row" style="margin-top:8px;">
+                        <button id="btn-add-sig" class="btn btn-secondary btn-sm" type="button">新增標註</button>
+                        <button id="btn-clear-sig" class="btn btn-ghost btn-sm" type="button">清除標註</button>
+                      </div>
+                      <ul id="sig-list" class="sig-list"></ul>
+                    </div>
+                  </div>
+
+                  <!-- Box-specific options -->
+                  <div id="opts-box" class="chart-opts">
+                    <div class="check-grid">
+                      <label class="checkbox-inline"><input type="checkbox" id="box-points" checked /><span>疊加原始數據點</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="box-mean" /><span>顯示平均數菱形</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="box-notch" /><span>中位數凹槽 (Notch)</span></label>
+                    </div>
+                    <div class="form-group slider-group">
+                      <label for="box-width">盒體寬度 <span id="val-box-width" class="slider-val">0.55</span></label>
+                      <input type="range" id="box-width" min="0.25" max="0.85" step="0.05" value="0.55" />
+                    </div>
+                  </div>
+
+                  <!-- Scatter / Regression options -->
+                  <div id="opts-scatter" class="chart-opts hidden">
+                    <div class="check-grid">
+                      <label class="checkbox-inline"><input type="checkbox" id="scatter-reg" checked /><span>線性迴歸線與 95% CI</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="scatter-annot" checked /><span>標註 Pearson r 與 p 值</span></label>
+                    </div>
+                    <div class="ctrl-grid-2">
+                      <div class="form-group slider-group">
+                        <label for="scatter-size">點大小 <span id="val-scatter-size" class="slider-val">55</span></label>
+                        <input type="range" id="scatter-size" min="15" max="150" step="5" value="55" />
+                      </div>
+                      <div class="form-group slider-group">
+                        <label for="scatter-alpha">透明度 <span id="val-scatter-alpha" class="slider-val">0.80</span></label>
+                        <input type="range" id="scatter-alpha" min="0.2" max="1.0" step="0.05" value="0.8" />
+                      </div>
+                    </div>
+                  </div>
+
+                  <!-- Distribution options (histplot / kdeplot) -->
+                  <div id="opts-dist" class="chart-opts hidden">
+                    <div class="ctrl-grid-2">
+                      <div class="form-group">
+                        <label for="hist-bins">直方組數 bins (留空自動)</label>
+                        <input type="number" id="hist-bins" class="text-input" min="3" max="100" placeholder="自動" />
+                      </div>
+                      <div class="form-group" style="justify-content:flex-end; padding-bottom:4px;">
+                        <label class="checkbox-inline"><input type="checkbox" id="hist-kde" checked /><span>疊加 KDE 密度曲線</span></label>
+                      </div>
+                    </div>
+                    <label class="checkbox-inline"><input type="checkbox" id="kde-fill" checked /><span>KDE 曲線下方填色</span></label>
+                  </div>
+
+                  <!-- Matrix options (heatmap / clustermap) -->
+                  <div id="opts-matrix" class="chart-opts hidden">
+                    <div class="form-group">
+                      <label for="heatmap-cmap">熱圖色彩對應 (cmap)</label>
+                      <select id="heatmap-cmap" class="select-input">
+                        <option value="coolwarm" selected>CoolWarm（藍白紅）</option>
+                        <option value="RdBu_r">RdBu_r（紅藍對比）</option>
+                        <option value="vlag">Vlag（期刊柔和）</option>
+                        <option value="viridis">Viridis</option>
+                      </select>
+                    </div>
+                    <label class="checkbox-inline"><input type="checkbox" id="heatmap-annot" checked /><span>於格內顯示相關係數數值</span></label>
+                  </div>
+
+                  <!-- Multi-panel options (catplot / displot / relplot / jointplot / pairplot) -->
+                  <div id="opts-multi" class="chart-opts hidden">
+                    <div id="multi-kind-wrap" class="form-group">
+                      <label for="multi-kind">子圖類型 (kind)</label>
+                      <select id="multi-kind" class="select-input"></select>
+                    </div>
+                    <label id="pair-corner-wrap" class="checkbox-inline hidden"><input type="checkbox" id="pair-corner" /><span>Pair Plot 僅顯示下三角矩陣 (corner=True)</span></label>
+                  </div>
+
+                  <!-- KM Survival-specific options -->
+                  <div id="opts-km" class="chart-opts hidden">
+                    <div class="form-group">
+                      <label for="plot-km-event-val">事件代表值（Event Value）</label>
+                      <input type="text" id="plot-km-event-val" class="text-input" value="1" />
+                    </div>
+                    <div class="check-grid">
+                      <label class="checkbox-inline"><input type="checkbox" id="plot-km-ci" checked /><span>顯示 95% 信賴區間陰影</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="plot-km-censor" checked /><span>顯示設限 (+) 標記</span></label>
+                      <label class="checkbox-inline"><input type="checkbox" id="plot-km-risk" checked /><span>顯示風險人數表 (Number at Risk)</span></label>
+                    </div>
+                  </div>
+
+                </div>
+              </details>
+            </div>
+
+            <!-- Section 2: Appearance & Palette -->
+            <div class="ctrl-section">
+              <div class="ctrl-section-title">圖表配色與期刊風格</div>
+              <div class="form-group">
+                <label for="plot-palette">期刊／油畫調色盤</label>
+                <select id="plot-palette" class="select-input">
+                  <option value="impressionist" selected>淡色印象派油畫（預設四色）</option>
+                  <option value="npg">Nature (NPG)</option>
+                  <option value="aaas">Science (AAAS)</option>
+                  <option value="lancet">The Lancet</option>
+                  <option value="nejm">NEJM</option>
+                  <option value="okabe_ito">Okabe-Ito（色盲友善）</option>
+                  <option value="deep">Seaborn Deep</option>
+                  <option value="muted">Seaborn Muted</option>
+                  <option value="Set2">ColorBrewer Set2</option>
+                  <option value="pastel">Seaborn Pastel</option>
+                  <option value="viridis">Viridis（感知均勻）</option>
+                  <option value="mako">Mako（深藍綠）</option>
+                  <option value="grayscale">Grayscale（黑白印刷）</option>
+                </select>
+                <div id="palette-swatch" class="palette-swatch" aria-hidden="true"></div>
+              </div>
+
+              <div class="ctrl-grid-2">
+                <div class="form-group">
+                  <label for="plot-style">底圖風格</label>
+                  <select id="plot-style" class="select-input">
+                    <option value="ticks" selected>Ticks（期刊經典）</option>
+                    <option value="whitegrid">White Grid</option>
+                    <option value="white">Clean White</option>
+                    <option value="darkgrid">Dark Grid</option>
+                  </select>
+                </div>
+                <div class="form-group">
+                  <label for="plot-legend-pos">圖例位置</label>
+                  <select id="plot-legend-pos" class="select-input">
+                    <option value="best">自動最佳</option>
+                    <option value="upper right">右上</option>
+                    <option value="upper left">左上</option>
+                    <option value="lower right">右下</option>
+                    <option value="lower left">左下</option>
+                    <option value="outside">圖表右側外部</option>
+                    <option value="none">隱藏圖例</option>
+                  </select>
+                </div>
+              </div>
+
+              <div class="check-grid">
+                <label class="checkbox-inline"><input type="checkbox" id="plot-despine" checked /><span>移除上方與右側邊框 (Despine)</span></label>
+                <label class="checkbox-inline"><input type="checkbox" id="plot-ygrid" checked /><span>顯示 Y 軸細虛線格線</span></label>
+              </div>
+            </div>
+
+            <!-- Section 3: Typography (Font & Size) -->
+            <div class="ctrl-section">
+              <div class="ctrl-section-title">字型與字級</div>
+              <div class="form-group">
+                <label for="plot-font-family">圖表字型</label>
+                <select id="plot-font-family" class="select-input">
+                  <option value="DejaVu Sans">DejaVu Sans（無襯線 / Helvetica 風格）</option>
+                  <option value="DejaVu Serif">DejaVu Serif（學術襯線 / Times 風格）</option>
+                  <option value="STIXGeneral">STIXGeneral（期刊數學襯線）</option>
+                  <option value="DejaVu Sans Mono">DejaVu Sans Mono（等寬字型）</option>
+                  <option value="Noto Sans TC">Noto Sans TC（繁體中文支援，需連網下載字型）</option>
+                </select>
+              </div>
+
+              <div class="ctrl-grid-2">
+                <div class="form-group slider-group">
+                  <label for="font-title">標題字級 <span id="val-font-title" class="slider-val">14 pt</span></label>
+                  <input type="range" id="font-title" min="9" max="24" step="1" value="14" />
+                </div>
+                <div class="form-group slider-group">
+                  <label for="font-label">軸標籤字級 <span id="val-font-label" class="slider-val">12 pt</span></label>
+                  <input type="range" id="font-label" min="8" max="20" step="1" value="12" />
+                </div>
+                <div class="form-group slider-group">
+                  <label for="font-tick">刻度字級 <span id="val-font-tick" class="slider-val">10 pt</span></label>
+                  <input type="range" id="font-tick" min="7" max="18" step="1" value="10" />
+                </div>
+                <div class="form-group slider-group">
+                  <label for="font-legend">圖例字級 <span id="val-font-legend" class="slider-val">10 pt</span></label>
+                  <input type="range" id="font-legend" min="7" max="16" step="1" value="10" />
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 4: Axes Range, Ticks & Labels -->
+            <div class="ctrl-section">
+              <div class="ctrl-section-header">
+                <span class="ctrl-section-title">X / Y 軸範圍、刻度與標籤</span>
+                <button id="btn-reset-axes" class="btn-link" type="button">重設範圍</button>
+              </div>
+
+              <div class="form-group">
+                <label for="plot-title">圖表標題（選填）</label>
+                <input type="text" id="plot-title" class="text-input" placeholder="留空則自動產生標題" />
+              </div>
+
+              <div class="ctrl-grid-2">
+                <div class="form-group">
+                  <label for="plot-xlabel">X 軸標籤</label>
+                  <input type="text" id="plot-xlabel" class="text-input" placeholder="預設為欄位名" />
+                </div>
+                <div class="form-group">
+                  <label for="plot-ylabel">Y 軸標籤</label>
+                  <input type="text" id="plot-ylabel" class="text-input" placeholder="預設為欄位名" />
+                </div>
+              </div>
+
+              <div class="axis-block">
+                <div class="axis-block-label">Y 軸範圍與刻度</div>
+                <div class="ctrl-grid-3">
+                  <div class="form-group">
+                    <label for="plot-ymin">最小值</label>
+                    <input type="number" step="any" id="plot-ymin" class="text-input" placeholder="自動" />
+                  </div>
+                  <div class="form-group">
+                    <label for="plot-ymax">最大值</label>
+                    <input type="number" step="any" id="plot-ymax" class="text-input" placeholder="自動" />
+                  </div>
+                  <div class="form-group">
+                    <label for="plot-ystep">刻度間距</label>
+                    <input type="number" step="any" min="0" id="plot-ystep" class="text-input" placeholder="自動" />
+                  </div>
+                </div>
+              </div>
+
+              <div class="axis-block">
+                <div class="axis-block-label">X 軸範圍與刻度（範圍／間距適用數值 X 軸）</div>
+                <div class="ctrl-grid-3">
+                  <div class="form-group">
+                    <label for="plot-xmin">最小值</label>
+                    <input type="number" step="any" id="plot-xmin" class="text-input" placeholder="自動" />
+                  </div>
+                  <div class="form-group">
+                    <label for="plot-xmax">最大值</label>
+                    <input type="number" step="any" id="plot-xmax" class="text-input" placeholder="自動" />
+                  </div>
+                  <div class="form-group">
+                    <label for="plot-xstep">刻度間距</label>
+                    <input type="number" step="any" min="0" id="plot-xstep" class="text-input" placeholder="自動" />
+                  </div>
+                </div>
+                <div class="form-group" style="margin-top: 8px;">
+                  <label for="plot-xrot">X 軸刻度旋轉角度</label>
+                  <select id="plot-xrot" class="select-input">
+                    <option value="0" selected>0°（水平）</option>
+                    <option value="30">30°</option>
+                    <option value="45">45°</option>
+                    <option value="60">60°</option>
+                    <option value="90">90°（垂直）</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <!-- Section 5: Dimensions & Export DPI -->
+            <div class="ctrl-section">
+              <div class="ctrl-section-title">圖表尺寸與匯出解析度</div>
+              <div class="ctrl-grid-3">
+                <div class="form-group">
+                  <label for="plot-width">寬度 (in)</label>
+                  <input type="number" id="plot-width" class="text-input" min="3.5" max="14" step="0.5" value="7.0" />
+                </div>
+                <div class="form-group">
+                  <label for="plot-height">高度 (in)</label>
+                  <input type="number" id="plot-height" class="text-input" min="3" max="11" step="0.5" value="5.0" />
+                </div>
+                <div class="form-group">
+                  <label for="plot-dpi">PNG DPI</label>
+                  <select id="plot-dpi" class="select-input">
+                    <option value="300" selected>300 DPI</option>
+                    <option value="600">600 DPI</option>
+                    <option value="150">150 DPI</option>
+                  </select>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="sidebar-footer">
+            <button id="btn-render-plot" class="btn btn-primary btn-full">重新繪製圖表</button>
+          </div>
+        </aside>
+
+        <!-- Right Live Preview Stage -->
+        <div class="plot-stage card">
+          <div class="stage-toolbar">
+            <div class="stage-meta">
+              <span class="stage-title">可投稿級預覽</span>
+              <span id="plot-meta-badge" class="meta-badge">7.0 × 5.0 in · 300 DPI</span>
+            </div>
+            <div class="stage-actions">
+              <button id="btn-download-png" class="btn btn-primary btn-sm" disabled>
+                <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                下載高解析 PNG
+              </button>
+              <button id="btn-download-svg" class="btn btn-secondary btn-sm" disabled>
+                <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm3.293-7.707a1 1 0 011.414 0L9 10.586V3a1 1 0 112 0v7.586l1.293-1.293a1 1 0 111.414 1.414l-3 3a1 1 0 01-1.414 0l-3-3a1 1 0 010-1.414z" clip-rule="evenodd"/></svg>
+                下載向量 SVG
+              </button>
+            </div>
+          </div>
+
+          <div class="stage-canvas">
+            <div id="plot-loading" class="plot-loading hidden">
+              <div class="spinner-ring"></div>
+              <span>Seaborn 渲染中...</span>
+            </div>
+            <div id="plot-empty-msg" class="plot-empty-msg">
+              正在準備圖表預覽...
+            </div>
+            <img id="plot-preview-img" class="plot-preview-img hidden" alt="生物統計圖表預覽" />
+          </div>
+
+          <div id="plot-caption" class="plot-caption-box hidden"></div>
+
+          <div id="plot-footnote" class="stage-footnote">
+            提示：SVG 向量檔保留可編輯文字（<code>svg.fonttype = 'none'</code>），可直接於 Adobe Illustrator / Inkscape 進行投稿前微調；PNG 檔依據所選 DPI（300 / 600）輸出印刷級解析度。
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TAB 4: INTERACTIVE DASHBOARD (Chart.js) ==================== -->
+    <section id="panel-dashboard" class="tab-panel">
+      <!-- Top Action & Filter Bar -->
+      <div class="card dash-toolbar-card">
+        <div class="dash-top-row">
+          <div>
+            <h2>互動式數據儀表板</h2>
+            <p id="dash-subtitle" class="card-subtitle">純前端即時篩選與視覺化（支援直接開啟與快速匯入 CSV，不需等待 Python 引擎）</p>
+          </div>
+          <div class="dash-actions">
+            <input type="file" id="dash-file-input" accept=".csv,.txt,text/csv" multiple hidden />
+            <button id="btn-dash-upload" class="btn btn-primary btn-sm" type="button">
+              <svg class="icon-sm" viewBox="0 0 20 20" fill="currentColor"><path fill-rule="evenodd" d="M3 17a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zM6.293 6.707a1 1 0 010-1.414l3-3a1 1 0 011.414 0l3 3a1 1 0 01-1.414 1.414L11 5.414V13a1 1 0 11-2 0V5.414L7.707 6.707a1 1 0 01-1.414 0z" clip-rule="evenodd"/></svg>
+              上傳 CSV 檔案
+            </button>
+            <button id="btn-dash-sample" class="btn btn-secondary btn-sm" type="button">載入醫療消費範例 CSV</button>
+            <button id="btn-dash-reset" class="btn btn-ghost btn-sm" type="button">重設篩選</button>
+          </div>
+        </div>
+
+        <div class="dash-filter-grid">
+          <div class="form-group">
+            <label for="dash-metric-col">統計數值欄位（金額／指標）</label>
+            <select id="dash-metric-col" class="select-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="dash-cat-col">分組類別欄位</label>
+            <select id="dash-cat-col" class="select-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="dash-cat-filter">篩選類別</label>
+            <select id="dash-cat-filter" class="select-input">
+              <option value="__ALL__">全部類別</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label for="dash-date-col">日期／時間欄位</label>
+            <select id="dash-date-col" class="select-input"></select>
+          </div>
+          <div class="form-group">
+            <label for="dash-date-start">起始日期</label>
+            <input type="date" id="dash-date-start" class="text-input" />
+          </div>
+          <div class="form-group">
+            <label for="dash-date-end">結束日期</label>
+            <input type="date" id="dash-date-end" class="text-input" />
+          </div>
+        </div>
+      </div>
+
+      <!-- 4 Key Performance Indicator (KPI) Cards -->
+      <div class="dash-kpi-grid">
+        <div class="card dash-kpi-card dash-kpi-blue">
+          <div class="dash-kpi-head">
+            <span class="dash-kpi-label">總筆數</span>
+            <span class="dash-kpi-icon">#</span>
+          </div>
+          <div id="dash-kpi-count" class="dash-kpi-val">—</div>
+          <div id="dash-kpi-count-sub" class="dash-kpi-sub">篩選後有效資料筆數</div>
+        </div>
+
+        <div class="card dash-kpi-card dash-kpi-teal">
+          <div class="dash-kpi-head">
+            <span id="dash-kpi-sum-label" class="dash-kpi-label">總金額</span>
+            <span class="dash-kpi-icon">∑</span>
+          </div>
+          <div id="dash-kpi-sum" class="dash-kpi-val">—</div>
+          <div id="dash-kpi-sum-sub" class="dash-kpi-sub">目前篩選範圍加總</div>
+        </div>
+
+        <div class="card dash-kpi-card dash-kpi-indigo">
+          <div class="dash-kpi-head">
+            <span class="dash-kpi-label">平均值</span>
+            <span class="dash-kpi-icon">x̄</span>
+          </div>
+          <div id="dash-kpi-avg" class="dash-kpi-val">—</div>
+          <div id="dash-kpi-avg-sub" class="dash-kpi-sub">單筆平均數值</div>
+        </div>
+
+        <div class="card dash-kpi-card dash-kpi-amber">
+          <div class="dash-kpi-head">
+            <span class="dash-kpi-label">最高單筆紀錄</span>
+            <span class="dash-kpi-icon">↑</span>
+          </div>
+          <div id="dash-kpi-max" class="dash-kpi-val">—</div>
+          <div id="dash-kpi-max-sub" class="dash-kpi-sub">尚無紀錄</div>
+        </div>
+      </div>
+
+      <!-- 3 Interactive Chart.js Charts -->
+      <div class="dash-charts-grid">
+        <div class="card dash-chart-card dash-chart-wide">
+          <div class="card-header">
+            <div>
+              <h2>時間趨勢折線圖</h2>
+              <p id="dash-trend-sub" class="card-subtitle">依日期／紀錄順序呈現數值變化趨勢</p>
+            </div>
+          </div>
+          <div class="dash-canvas-wrap">
+            <canvas id="chart-trend"></canvas>
+          </div>
+        </div>
+
+        <div class="card dash-chart-card">
+          <div class="card-header">
+            <div>
+              <h2>各類別比較長條圖</h2>
+              <p id="dash-bar-sub" class="card-subtitle">比較各類別總和與筆數</p>
+            </div>
+          </div>
+          <div class="dash-canvas-wrap">
+            <canvas id="chart-category-bar"></canvas>
+          </div>
+        </div>
+
+        <div class="card dash-chart-card">
+          <div class="card-header">
+            <div>
+              <h2>佔比圓餅圖</h2>
+              <p id="dash-pie-sub" class="card-subtitle">各類別佔總體比例分佈</p>
+            </div>
+          </div>
+          <div class="dash-canvas-wrap">
+            <canvas id="chart-pie"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="app-footer">
+    <div class="footer-inner">
+      <span>BioStat Studio · 純靜態前端網頁（支援直接部署至 GitHub Pages）</span>
+      <span>統計核心：Python (Pyodide) · pandas · scipy.stats · seaborn · matplotlib · 資料零上傳</span>
+    </div>
+  </footer>
+
+  <script src="./js/sample-data.js"></script>
+  <script src="./js/engine-source.js"></script>
+  <script src="./js/dashboard.js"></script>
+  <script src="./js/app.js"></script>
+</body>
+</html>
