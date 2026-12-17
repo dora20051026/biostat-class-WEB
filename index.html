@@ -16,7 +16,17 @@
   <!-- Pyodide WebAssembly Python Runtime -->
   <script src="https://cdn.jsdelivr.net/pyodide/v0.26.4/full/pyodide.js" defer></script>
 </head>
-<body>
+<body data-step="data">
+  <!-- Fixed Multi-Layer Optical Refraction Backdrop -->
+  <div class="glass-backdrop" aria-hidden="true">
+    <div class="glass-blob blob-cyan"></div>
+    <div class="glass-blob blob-lavender"></div>
+    <div class="glass-blob blob-apricot"></div>
+    <div class="glass-blob blob-mint"></div>
+    <div class="glass-contour-layer"></div>
+    <div class="glass-grain-layer"></div>
+  </div>
+
   <!-- Persistent Top Header -->
   <header class="app-header">
     <div class="header-inner">
@@ -337,36 +347,100 @@
         <div class="card stats-nav-card">
           <div class="stats-method-tabs" role="tablist" aria-label="統計方法選擇">
             <button class="method-btn active" data-method="desc">
-              <span class="method-name">描述統計 &amp; 常態性</span>
-              <span class="method-desc">Mean · SD · Median · Shapiro-Wilk</span>
+              <div class="method-text">
+                <span class="method-name">描述統計 &amp; 常態性</span>
+                <span class="method-desc">Mean · SD · Median · Shapiro-Wilk</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 24H37" opacity="0.45"/>
+                <path d="M5 23C11 23 14 6 20 6C26 6 29 23 35 23"/>
+                <path d="M20 6V24" stroke-dasharray="2 2" opacity="0.6"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="ttest">
-              <span class="method-name">有母數：t 檢定</span>
-              <span class="method-desc">Welch / Student 獨立 · Paired 相依</span>
+              <div class="method-text">
+                <span class="method-name">有母數：t 檢定</span>
+                <span class="method-desc">Welch / Student 獨立 · Paired 相依</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 5V9M12 19V23M8 9H16V19H8Z M8 14H16"/>
+                <path d="M28 4V8M28 17V22M24 8H32V17H24Z M24 12.5H32"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="anova">
-              <span class="method-name">有母數：One-way ANOVA</span>
-              <span class="method-desc">單因子變異數分析 + Tukey HSD</span>
+              <div class="method-text">
+                <span class="method-name">有母數：One-way ANOVA</span>
+                <span class="method-desc">單因子變異數分析 + Tukey HSD</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="4" y="12" width="7" height="9" rx="1"/>
+                <path d="M7.5 8V12M7.5 21V24"/>
+                <rect x="16.5" y="7" width="7" height="10" rx="1"/>
+                <path d="M20 4V7M20 17V21"/>
+                <rect x="29" y="10" width="7" height="9" rx="1"/>
+                <path d="M32.5 6V10M32.5 19V23"/>
+                <circle cx="7.5" cy="6" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="20" cy="23.5" r="1" fill="currentColor" stroke="none"/>
+                <circle cx="32.5" cy="4" r="1" fill="currentColor" stroke="none"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="nonparam">
-              <span class="method-name">無母數檢定</span>
-              <span class="method-desc">Mann-Whitney · Wilcoxon · Kruskal-Wallis</span>
+              <div class="method-text">
+                <span class="method-name">無母數檢定</span>
+                <span class="method-desc">Mann-Whitney · Wilcoxon · Kruskal-Wallis</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 24H37" opacity="0.45"/>
+                <path d="M5 23C8 23 10 6 14 6C19 6 22 19 35 23"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="chisq">
-              <span class="method-name">卡方 / Fisher 檢定</span>
-              <span class="method-desc">列聯表 χ² · Yates · Fisher 精確</span>
+              <div class="method-text">
+                <span class="method-name">卡方 / Fisher 檢定</span>
+                <span class="method-desc">列聯表 χ² · Yates · Fisher 精確</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="8" y="4" width="24" height="20" rx="2"/>
+                <path d="M20 4V24M8 14H32"/>
+                <rect x="10.5" y="6.5" width="7" height="5" fill="currentColor" opacity="0.2" stroke="none"/>
+                <rect x="22.5" y="16.5" width="7" height="5" fill="currentColor" opacity="0.2" stroke="none"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="pearson">
-              <span class="method-name">相關分析</span>
-              <span class="method-desc">Pearson (有母數) · Spearman (無母數)</span>
+              <div class="method-text">
+                <span class="method-name">相關分析</span>
+                <span class="method-desc">Pearson (有母數) · Spearman (無母數)</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M6 22L34 6"/>
+                <circle cx="9" cy="18" r="1.4" fill="currentColor" stroke="none"/>
+                <circle cx="15" cy="19" r="1.4" fill="currentColor" stroke="none"/>
+                <circle cx="19" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+                <circle cx="25" cy="13" r="1.4" fill="currentColor" stroke="none"/>
+                <circle cx="30" cy="7" r="1.4" fill="currentColor" stroke="none"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="km">
-              <span class="method-name">KM 存活分析 (OS)</span>
-              <span class="method-desc">Overall Survival · Log-rank · Risk Table</span>
+              <div class="method-text">
+                <span class="method-name">KM 存活分析 (OS)</span>
+                <span class="method-desc">Overall Survival · Log-rank · Risk Table</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M5 5H13V10H22V16H30V21H36"/>
+                <path d="M5 5H10V13H17V20H25V24H33" stroke-dasharray="2.5 2" opacity="0.7"/>
+              </svg>
             </button>
             <button class="method-btn" data-method="cox">
-              <span class="method-name">Cox 比例風險迴歸</span>
-              <span class="method-desc">單／多變量 HR (95% CI) · C-index · Forest</span>
+              <div class="method-text">
+                <span class="method-name">Cox 比例風險迴歸</span>
+                <span class="method-desc">單／多變量 HR (95% CI) · C-index · Forest</span>
+              </div>
+              <svg class="method-icon" viewBox="0 0 40 28" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M20 3V25" stroke-dasharray="2 2" opacity="0.6"/>
+                <path d="M7 8H18M12.5 6.2V9.8"/>
+                <path d="M21 14H33M27 12.2V15.8"/>
+                <path d="M9 20H19M14 18.2V21.8"/>
+              </svg>
             </button>
           </div>
         </div>

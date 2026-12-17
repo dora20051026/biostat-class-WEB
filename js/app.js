@@ -251,6 +251,7 @@
 
   function switchPrimaryTab(target) {
     state.activeTab = target;
+    document.body.dataset.step = target;
     document.querySelectorAll(".nav-tab").forEach((t) => t.classList.toggle("active", t.dataset.tab === target));
     document.querySelectorAll(".tab-panel").forEach((p) => p.classList.toggle("active", p.id === `panel-${target}`));
     window.scrollTo({ top: 0, behavior: "smooth" });

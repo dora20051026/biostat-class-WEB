@@ -1995,37 +1995,107 @@ html, body {
 
 
 /* ============================================================
-   Frosted Glass (Glassmorphism) Theme — High Readability
+   Optical Light Glassmorphism Theme (Multi-Layer Refraction)
    ============================================================ */
 :root {
-  --glass-bg: rgba(255, 255, 255, 0.68);
-  --glass-bg-strong: rgba(255, 255, 255, 0.80);
-  --glass-bg-soft: rgba(255, 255, 255, 0.52);
-  --glass-border: rgba(255, 255, 255, 0.86);
-  --glass-border-subtle: rgba(148, 163, 184, 0.35);
-  --glass-shadow: 0 8px 30px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.88);
-  --glass-blur: blur(18px) saturate(145%);
-  --glass-ink: #0F172A;
-  --glass-muted: #475569;
+  --glass-bg: rgba(255, 255, 255, 0.46);
+  --glass-bg-hover: rgba(255, 255, 255, 0.64);
+  --glass-blur: blur(20px) saturate(160%);
+  --glass-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.9), 0 8px 32px rgba(31, 41, 55, 0.06);
+  --glass-ink: #1E293B;
   --glass-radius: 16px;
-  --glass-radius-sm: 10px;
+  --glass-radius-sm: 11px;
 }
 
-/* Soft luminous pastel aurora backdrop for clean frosted glass refraction */
 html, body {
   color: var(--glass-ink);
-  background-color: #EEF3F7;
-  background-image:
-    radial-gradient(ellipse 55% 50% at 10% 10%, rgba(186, 220, 240, 0.72) 0%, transparent 65%),
-    radial-gradient(ellipse 50% 48% at 90% 14%, rgba(190, 226, 208, 0.68) 0%, transparent 65%),
-    radial-gradient(ellipse 58% 52% at 16% 88%, rgba(236, 202, 198, 0.60) 0%, transparent 68%),
-    radial-gradient(ellipse 55% 50% at 86% 86%, rgba(244, 230, 198, 0.68) 0%, transparent 68%),
-    linear-gradient(135deg, #E8F1F8 0%, #EAF4EF 50%, #F7F1E8 100%);
-  background-attachment: fixed;
+  background: #F4F8FB;
 }
 
-body::before {
-  display: none;
+/* 1. Multi-layer Fixed Optical Refraction Backdrop */
+.glass-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  overflow: hidden;
+  background: linear-gradient(135deg, #EFF7FB 0%, #F2F0FC 45%, #FBF5F2 75%, #EEF9F4 100%);
+  transition: filter 0.8s ease;
+}
+
+body[data-step="stats"] .glass-backdrop { filter: hue-rotate(8deg); }
+body[data-step="plot"] .glass-backdrop { filter: hue-rotate(-8deg); }
+body[data-step="dashboard"] .glass-backdrop { filter: hue-rotate(14deg); }
+
+.glass-blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(78px);
+  opacity: 0.72;
+  will-change: transform;
+}
+
+.blob-cyan {
+  width: 520px;
+  height: 520px;
+  top: -110px;
+  left: -90px;
+  background: #8CE0E8;
+  animation: blobDriftA 26s ease-in-out infinite alternate;
+}
+
+.blob-lavender {
+  width: 560px;
+  height: 560px;
+  top: 4%;
+  right: -110px;
+  background: #C4BDF6;
+  animation: blobDriftB 30s ease-in-out infinite alternate;
+}
+
+.blob-apricot {
+  width: 540px;
+  height: 540px;
+  bottom: -140px;
+  left: 10%;
+  background: #F8C9B8;
+  animation: blobDriftB 28s ease-in-out infinite alternate-reverse;
+}
+
+.blob-mint {
+  width: 500px;
+  height: 500px;
+  bottom: -120px;
+  right: 6%;
+  background: #B3ECD5;
+  animation: blobDriftA 32s ease-in-out infinite alternate-reverse;
+}
+
+@keyframes blobDriftA {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(42px, 28px, 0) scale(1.07); }
+}
+
+@keyframes blobDriftB {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  100% { transform: translate3d(-38px, 32px, 0) scale(1.06); }
+}
+
+/* Concentric white SVG contour lines (opacity ~0.25) above blobs */
+.glass-contour-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.25;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='640' height='640' viewBox='0 0 640 640' fill='none'><g stroke='%23FFFFFF' stroke-width='1.4'><circle cx='180' cy='180' r='70'/><circle cx='180' cy='180' r='130'/><circle cx='180' cy='180' r='195'/><circle cx='180' cy='180' r='265'/><circle cx='490' cy='460' r='80'/><circle cx='490' cy='460' r='145'/><circle cx='490' cy='460' r='215'/><circle cx='490' cy='460' r='290'/><path d='M-40 520 Q 160 410 340 490 T 680 420'/><path d='M-40 560 Q 170 450 350 530 T 680 460'/></g></svg>");
+  background-size: 640px 640px;
+}
+
+/* Ultra-fine grain noise for optical frosted depth */
+.glass-grain-layer {
+  position: absolute;
+  inset: 0;
+  opacity: 0.10;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='160' height='160'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='160' height='160' filter='url(%23g)' opacity='0.5'/></svg>");
 }
 
 .app-header,
@@ -2036,56 +2106,59 @@ body::before {
   z-index: 1;
 }
 
-/* Frosted Glass Sticky Header */
+/* 2. Thick Frosted Glass Panels & Optical Specular Borders */
 .app-header {
-  background: rgba(255, 255, 255, 0.72);
+  background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.85);
-  box-shadow: 0 4px 20px rgba(15, 23, 42, 0.04);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: var(--glass-shadow);
 }
 
 .main-nav {
-  background: rgba(255, 255, 255, 0.45);
-  border-top: 1px solid rgba(148, 163, 184, 0.22);
+  background: transparent;
+  border-top: 1px solid rgba(255, 255, 255, 0.45);
+  padding: 8px 0 10px;
 }
 
+/* Floating Capsule Row for Top 01-04 Step Tabs */
 .main-nav-inner {
-  padding-top: 9px;
-  padding-bottom: 9px;
-  gap: 8px;
+  max-width: fit-content;
+  margin: 0 auto;
+  padding: 5px;
+  gap: 6px;
   flex-wrap: wrap;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.44);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
+  box-shadow: var(--glass-shadow);
 }
 
-/* Frosted Pastel Step Tabs */
 .nav-tab {
   color: var(--glass-ink);
-  background: rgba(255, 255, 255, 0.56);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  border: 1px solid rgba(255, 255, 255, 0.82);
-  border-radius: var(--glass-radius-sm);
-  padding: 8px 15px;
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.04), inset 0 1px 0 rgba(255, 255, 255, 0.8);
-  transition: transform 0.14s ease, background-color 0.16s ease, box-shadow 0.16s ease;
+  border-radius: 999px;
+  padding: 7px 16px;
+  border: 1px solid transparent;
+  background: transparent;
+  transition: all 0.18s ease;
 }
 
-.nav-tab[data-tab="data"] { background: rgba(224, 240, 250, 0.65); }
-.nav-tab[data-tab="stats"] { background: rgba(224, 244, 232, 0.65); }
-.nav-tab[data-tab="plot"] { background: rgba(252, 244, 222, 0.68); }
-.nav-tab[data-tab="dashboard"] { background: rgba(248, 228, 226, 0.65); }
-
 .nav-tab:hover {
+  background: rgba(255, 255, 255, 0.45);
   color: var(--glass-ink);
-  transform: translateY(-1px);
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
 }
 
 .nav-tab.active {
-  color: var(--glass-ink);
-  border-color: rgba(15, 23, 42, 0.35);
+  color: #0F172A;
   font-weight: 700;
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+  background: linear-gradient(135deg, rgba(140, 224, 232, 0.42) 0%, rgba(196, 189, 246, 0.42) 100%);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 14px rgba(255, 255, 255, 0.72), inset 0 1px 1px rgba(255, 255, 255, 0.95);
 }
 
 .nav-tab.active::after {
@@ -2093,36 +2166,41 @@ body::before {
 }
 
 .tab-step {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.78);
   color: var(--glass-ink);
-  border: 1px solid rgba(148, 163, 184, 0.35);
+  border: 1px solid rgba(255, 255, 255, 0.95);
 }
 
 .nav-tab.active .tab-step {
-  background: #0F172A;
+  background: #1E293B;
   color: #FFFFFF;
-  border-color: #0F172A;
+  border-color: #1E293B;
 }
 
-/* Frosted Glass Cards, Sidebars & Stages */
+/* Shared Thick Frosted Optical Glass Card Style */
 .card,
 .plot-sidebar,
 .plot-stage,
 .apa-callout,
 .step-confirm-bar,
 .synced-stats-banner,
-.dash-kpi-card {
+.dash-kpi-card,
+.stat-kpi-strip .stat-kpi,
+.kpi-box {
   background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border: 1px solid var(--glass-border);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: var(--glass-radius);
   box-shadow: var(--glass-shadow);
 }
 
-.dash-kpi-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 32px rgba(15, 23, 42, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.92);
+.stat-kpi-strip .stat-kpi,
+.kpi-box {
+  border-radius: var(--glass-radius-sm);
 }
 
 .sidebar-header,
@@ -2130,181 +2208,180 @@ body::before {
 .stage-toolbar,
 .stage-footnote,
 .plot-caption-box {
-  background: rgba(255, 255, 255, 0.48);
-  border-color: rgba(148, 163, 184, 0.25);
+  background: rgba(255, 255, 255, 0.34);
+  border-color: rgba(255, 255, 255, 0.55);
 }
 
-/* Frosted Glass Buttons */
+/* Translucent Cyan-Blue Gradient Glass Primary Action Button ("執行描述統計" etc.) */
 .btn {
-  border: 1px solid rgba(255, 255, 255, 0.85);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: var(--glass-radius-sm);
   color: var(--glass-ink);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.85), 0 4px 14px rgba(31, 41, 55, 0.06);
 }
 
-.btn-primary {
-  background: rgba(208, 236, 220, 0.78);
-  color: var(--glass-ink);
-  border-color: rgba(127, 163, 135, 0.45);
+.btn-primary,
+#btn-run-desc {
+  background: linear-gradient(135deg, rgba(140, 224, 232, 0.62) 0%, rgba(56, 189, 248, 0.46) 100%);
+  color: #0F172A;
 }
 
-.btn-primary:hover:not(:disabled) {
-  background: rgba(190, 228, 206, 0.90);
-  color: var(--glass-ink);
+.btn-primary:hover:not(:disabled),
+#btn-run-desc:hover:not(:disabled) {
+  background: linear-gradient(135deg, rgba(140, 224, 232, 0.82) 0%, rgba(56, 189, 248, 0.65) 100%);
+  color: #0F172A;
+  transform: translateY(-1px);
 }
 
 .btn-secondary {
-  background: rgba(214, 232, 244, 0.78);
+  background: rgba(255, 255, 255, 0.54);
   color: var(--glass-ink);
-  border-color: rgba(136, 169, 190, 0.45);
 }
 
 .btn-secondary:hover:not(:disabled) {
-  background: rgba(196, 222, 238, 0.90);
+  background: rgba(255, 255, 255, 0.78);
   color: var(--glass-ink);
 }
 
 .btn-ghost {
-  background: rgba(255, 255, 255, 0.62);
+  background: rgba(255, 255, 255, 0.36);
   color: var(--glass-ink);
-  border-color: rgba(148, 163, 184, 0.35);
 }
 
 .btn-ghost:hover:not(:disabled) {
-  background: rgba(255, 255, 255, 0.86);
+  background: rgba(255, 255, 255, 0.64);
   color: var(--glass-ink);
 }
 
-#btn-download-png {
-  background: rgba(244, 216, 210, 0.82);
-  border-color: rgba(199, 152, 138, 0.45);
-  color: var(--glass-ink);
-}
-
-#btn-download-svg {
-  background: rgba(248, 236, 206, 0.82);
-  border-color: rgba(203, 179, 122, 0.45);
-  color: var(--glass-ink);
-}
-
-/* Frosted Statistical KPI Cards & Crisp JetBrains Mono Numbers */
-.stat-kpi-strip .stat-kpi {
-  background: rgba(255, 255, 255, 0.76);
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+/* 3. 4x2 Statistical Method Cards with Mini SVG Graphics & Hover Lift */
+.method-btn {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 13px;
+  background: var(--glass-bg);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: var(--glass-radius-sm);
-  border: 1.5px solid rgba(255, 255, 255, 0.9);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  box-shadow: var(--glass-shadow);
+  color: var(--glass-ink);
+  transition: transform 0.16s ease, background-color 0.16s ease, box-shadow 0.16s ease;
 }
 
-.stat-kpi-strip .stat-kpi:nth-child(4n+1) { border-top: 3px solid #7FA8C4; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+2) { border-top: 3px solid #7FB08E; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+3) { border-top: 3px solid #D4B56A; }
-.stat-kpi-strip .stat-kpi:nth-child(4n+4) { border-top: 3px solid #CD8F82; }
+.method-text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
 
-.stat-kpi-label,
-.kpi-label,
-.dash-kpi-label {
-  color: #475569;
-  font-weight: 700;
+.method-icon {
+  width: 38px;
+  height: 26px;
+  flex-shrink: 0;
+  color: #334155;
+  opacity: 0.78;
+}
+
+.method-btn:hover {
+  transform: translateY(-2px);
+  background: var(--glass-bg-hover);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 10px 28px rgba(31, 41, 55, 0.09);
+}
+
+.method-btn.active {
+  background: linear-gradient(135deg, rgba(140, 224, 232, 0.36) 0%, rgba(186, 230, 253, 0.44) 100%);
+  border: 1.5px solid rgba(255, 255, 255, 0.95);
+  box-shadow: inset 0 1px 1px rgba(255, 255, 255, 0.95), 0 0 0 1px rgba(14, 165, 233, 0.28), 0 8px 28px rgba(31, 41, 55, 0.08);
+}
+
+.method-btn.active .method-name,
+.method-btn.active .method-icon {
+  color: #0F172A;
+  opacity: 1;
+}
+
+/* 4. Result Tables, Monospace Numbers, Tinted Shapiro-Wilk Glass Pills & Pure White Plot Stage */
+body,
+.card-header h2,
+.apa-text,
+.pub-table tbody td,
+.data-table td {
+  color: #1E293B;
 }
 
 .stat-kpi-val,
 .kpi-value,
-.dash-kpi-val {
-  font-family: var(--font-mono);
-  font-variant-numeric: tabular-nums;
-  color: #0F172A;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-}
-
+.dash-kpi-val,
 .pub-table .num-col,
 .data-table .num-col,
 .data-table.mono-cells td {
   font-family: var(--font-mono);
   font-variant-numeric: tabular-nums;
-  color: #0F172A;
-}
-
-.apa-callout,
-.step-confirm-bar,
-.synced-stats-banner {
-  background: rgba(255, 255, 255, 0.74);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-left: 4px solid #6E9AB5;
-}
-
-.step-confirm-badge {
-  background: #0F172A;
-  color: #FFFFFF;
-}
-
-.method-btn {
-  background: rgba(255, 255, 255, 0.58);
-  border: 1px solid rgba(255, 255, 255, 0.85);
-  border-radius: var(--glass-radius-sm);
-  color: var(--glass-ink);
-  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.03);
-}
-
-.method-btn:hover {
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(148, 163, 184, 0.45);
-}
-
-.method-btn.active {
-  background: rgba(220, 242, 228, 0.82);
-  border-color: rgba(15, 23, 42, 0.35);
-  border-width: 1.5px;
-  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.07), inset 0 1px 0 rgba(255, 255, 255, 0.9);
-}
-
-.method-btn.active .method-name {
-  color: #0F172A;
-}
-
-/* Form Controls, Data Area & Pure White (#FFFFFF) Plot Stage */
-.select-input,
-.text-input {
-  background: rgba(255, 255, 255, 0.82);
-  border-color: rgba(148, 163, 184, 0.45);
-}
-
-.dropzone {
-  background: rgba(255, 255, 255, 0.65);
-  border: 2px dashed rgba(100, 116, 139, 0.45);
-  border-radius: var(--glass-radius-sm);
-}
-
-.dropzone:hover,
-.dropzone.drag-over {
-  background: rgba(224, 244, 232, 0.65);
-  border-color: #0F172A;
-}
-
-.kpi-box {
-  background: rgba(255, 255, 255, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.88);
-  border-radius: var(--glass-radius-sm);
-  box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+  color: #1E293B;
 }
 
 .table-scroll {
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(148, 163, 184, 0.32);
+  background: rgba(255, 255, 255, 0.46);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  border-top: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 1px solid rgba(255, 255, 255, 0.88);
+  border-right: 1px solid rgba(255, 255, 255, 0.45);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.45);
   border-radius: var(--glass-radius-sm);
+  box-shadow: var(--glass-shadow);
 }
 
 .data-table th,
 .pub-table thead th {
-  background: rgba(241, 245, 249, 0.92);
-  color: #0F172A;
-  border-bottom: 1.5px solid rgba(148, 163, 184, 0.5);
+  background: rgba(255, 255, 255, 0.62);
+  color: #1E293B;
 }
 
+/* Tinted Glass Capsules for Shapiro-Wilk p ("非常態" rose / "常態" mint) */
+.sig-badge {
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.sig-badge.sig-no {
+  background: rgba(244, 63, 94, 0.14);
+  color: #be123c;
+  border-color: rgba(244, 63, 94, 0.28);
+}
+
+.sig-badge.sig-yes {
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+  border-color: rgba(16, 185, 129, 0.28);
+}
+
+.select-input,
+.text-input {
+  background: rgba(255, 255, 255, 0.68);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  color: #1E293B;
+}
+
+.dropzone {
+  background: rgba(255, 255, 255, 0.36);
+  border: 1.5px dashed rgba(30, 41, 59, 0.3);
+}
+
+/* Tab 03 Seaborn Plot Stage: strictly pure white #FFFFFF facecolor */
 .stage-canvas,
 .embedded-plot-wrap {
   background: #FFFFFF !important;
@@ -2313,15 +2390,15 @@ body::before {
 
 .plot-preview-img,
 .embedded-plot-wrap img {
-  background: #FFFFFF;
-  border: 1px solid rgba(148, 163, 184, 0.35);
-  box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+  background: #FFFFFF !important;
+  border: 1px solid rgba(226, 232, 240, 0.9);
+  box-shadow: 0 4px 18px rgba(31, 41, 55, 0.06);
 }
 
 .app-footer {
-  background: rgba(255, 255, 255, 0.65);
+  background: var(--glass-bg);
   backdrop-filter: var(--glass-blur);
   -webkit-backdrop-filter: var(--glass-blur);
-  border-top: 1px solid rgba(255, 255, 255, 0.85);
-  color: #475569;
+  border-top: 1px solid rgba(255, 255, 255, 0.82);
+  color: #1E293B;
 }
