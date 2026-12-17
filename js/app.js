@@ -2837,12 +2837,30 @@
     $("btn-download-png").addEventListener("click", () => downloadPlot("png"));
     $("btn-download-svg").addEventListener("click", () => downloadPlot("svg"));
 
-    // Keyboard shortcuts: Enter -> next step; Home / ArrowLeft -> previous step
+    // Keyboard shortcuts: Enter -> next step; Home / ArrowLeft -> previous step; PageDown / ArrowDown -> scroll down
     const TAB_ORDER = ["data", "stats", "plot", "dashboard"];
     document.addEventListener("keydown", (e) => {
       if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       const el = e.target;
       const tag = el && el.tagName ? el.tagName.toUpperCase() : "";
+
+      if (e.key === "PageDown" || e.key === "ArrowDown") {
+        if (tag === "TEXTAREA" || tag === "SELECT") return;
+        if (tag === "INPUT" && !["checkbox", "radio", "button", "submit"].includes((el.type || "").toLowerCase())) return;
+        e.preventDefault();
+        const delta = e.key === "PageDown" ? Math.round(window.innerHeight * 0.78) : 220;
+        window.scrollBy({ top: delta, behavior: "smooth" });
+        return;
+      }
+
+      if (e.key === "PageUp" || e.key === "ArrowUp") {
+        if (tag === "TEXTAREA" || tag === "SELECT") return;
+        if (tag === "INPUT" && !["checkbox", "radio", "button", "submit"].includes((el.type || "").toLowerCase())) return;
+        e.preventDefault();
+        const delta = e.key === "PageUp" ? Math.round(window.innerHeight * 0.78) : 220;
+        window.scrollBy({ top: -delta, behavior: "smooth" });
+        return;
+      }
 
       if (e.key === "Home" || e.key === "ArrowLeft") {
         if (tag === "TEXTAREA" || tag === "SELECT") return;
