@@ -2172,8 +2172,28 @@
     await renderPlot();
   }
 
+  function clearStatsOutput(errorMsg = null) {
+    $("step2-next-bar").classList.add("hidden");
+    $("plot-synced-stats").classList.add("hidden");
+    if (errorMsg) {
+      $("stats-results").innerHTML = `
+        <div class="card assumption-box warn" role="alert">
+          <strong>無法執行此統計檢定：</strong>
+          <span>${escapeHtml(errorMsg)}</span>
+        </div>
+      `;
+    } else {
+      $("stats-results").innerHTML = `
+        <div class="card result-placeholder">
+          <p>設定上方變數參數後，系統將自動計算並顯示標準期刊表格與 APA 格式摘要。</p>
+        </div>
+      `;
+    }
+  }
+
   async function executeSelectedStat(method, { autoAdvance = false } = {}) {
     if (!state.summary) return;
+    $("step2-next-bar").classList.add("hidden");
     if (autoAdvance) {
       showWorkflowLoader("正在執行統計檢定與繪製預設圖表...");
     }
@@ -2264,6 +2284,7 @@
 
       const res = JSON.parse(jsonStr);
       if (res.error) {
+        clearStatsOutput(res.error);
         showToast(res.error, "error");
         return;
       }
@@ -2292,6 +2313,7 @@
       }
     } catch (err) {
       console.error(err);
+      clearStatsOutput(err.message);
       showToast(`統計計算失敗：${err.message}`, "error");
     } finally {
       if (autoAdvance) hideWorkflowLoader();
@@ -2695,6 +2717,7 @@
         state.activeMethod = method;
         document.querySelectorAll(".method-btn").forEach((b) => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".params-pane").forEach((p) => p.classList.toggle("active", p.id === `params-${method}`));
+        clearStatsOutput();
         scheduleAutoStatRun(method);
       });
     });
@@ -2874,9 +2897,10 @@
         return;
       }
 
-      if (e.key !== "Enter") return;
+      if (e.key !== "Enter" && e.key !== "ArrowRight") return;
+      if (e.key === "ArrowRight" && (tag === "SELECT" || (tag === "INPUT" && (el.type || "").toLowerCase() === "range"))) return;
       if (tag === "TEXTAREA" || tag === "A") return;
-      if (tag === "INPUT" && !["checkbox", "radio", "range"].includes((el.type || "").toLowerCase())) return;
+      if (tag === "INPUT" && !["checkbox", "radio", "range", "button", "submit"].includes((el.type || "").toLowerCase())) return;
       if (el && el.id === "dropzone") return;
 
       if (state.activeTab === "data" && !$("step1-next-bar").classList.contains("hidden")) {
