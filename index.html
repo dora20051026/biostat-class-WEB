@@ -227,7 +227,8 @@
               <div class="form-group">
                 <label for="clean-strategy">處理策略</label>
                 <select id="clean-strategy" class="select-input">
-                  <option value="drop_rows">刪除含有缺失值的列（Listwise Deletion）</option>
+                  <option value="pairwise" selected>僅排除該欄位缺失值（預設，保留其他欄有效資料）</option>
+                  <option value="drop_rows">刪除整列含缺失值的資料（Listwise Deletion）</option>
                   <option value="impute_auto">智慧填補（數值填中位數、類別填眾數）</option>
                   <option value="impute_mean">數值欄位以平均數填補（Mean）</option>
                   <option value="impute_median">數值欄位以中位數填補（Median）</option>

@@ -287,7 +287,7 @@
       showToast("請稍候，Python 引擎正在初始化中...", "warn");
       return;
     }
-    showWorkflowLoader("資料處理中（自動辨識欄位與刪除缺失列）...");
+    showWorkflowLoader("資料處理中（自動辨識欄位型別）...");
     try {
       const cleanedText = csvText.replace(/^\uFEFF/, "");
       const jsonStr = await callPython("load_csv_text", cleanedText);
@@ -297,18 +297,14 @@
       state.datasetName = filename;
       state.summary = summary;
       state.previewPage = 1;
-      state.cleanLogs = [`載入資料集「${filename}」（${summary.rows} 列 × ${summary.cols} 欄，原始缺失值 ${summary.total_missing} 個）`];
+      state.cleanLogs = [`載入資料集「${filename}」（${summary.rows} 列 × ${summary.cols} 欄，缺失儲存格 ${summary.total_missing} 個）`];
       state.plotRenderedOnce = false;
 
-      // Default missing-value handling on upload: listwise deletion (drop_rows)
-      $("clean-strategy").value = "drop_rows";
+      // Default missing-value handling: keep all rows intact and only exclude missing cells per variable (Pairwise)
+      $("clean-strategy").value = "pairwise";
       $("clean-constant-wrap").classList.add("hidden");
       if (summary.total_missing > 0) {
-        const cleanRes = JSON.parse(await callPython("clean_missing_values", "drop_rows", "all", "[]", ""));
-        if (!cleanRes.error && cleanRes.summary) {
-          state.summary = cleanRes.summary;
-          state.cleanLogs.unshift(`自動清理：${cleanRes.message}`);
-        }
+        state.cleanLogs.unshift(`預設策略：保留全體 ${summary.rows} 列資料，統計與繪圖時僅排除該欄位缺失的那幾筆（Pairwise）。`);
       }
 
       renderDataUI();
@@ -318,7 +314,7 @@
       }
 
       if (autoAdvance) {
-        $("step1-next-text").textContent = `資料已備妥（${state.summary.rows} 列 × ${state.summary.cols} 欄，已完成欄位辨識與缺失值清理），檢視下方摘要後即可前往統計檢定。`;
+        $("step1-next-text").textContent = `資料已備妥（${state.summary.rows} 列 × ${state.summary.cols} 欄，分析時僅排除該欄位缺失的那幾筆），檢視下方摘要後即可前往統計檢定。`;
         $("step1-next-bar").classList.remove("hidden");
         requestAnimationFrame(() => {
           focusElementsWithGlow([$("step1-next-bar")], $("step1-next-bar"));

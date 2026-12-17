@@ -342,7 +342,14 @@ def clean_missing_values(strategy, scope="all", selected_cols_json="[]", constan
         })
 
     details = []
-    if strategy == "drop_rows":
+    if strategy == "pairwise":
+        msg = "已設定為「僅排除該欄位缺失值（Pairwise）」，保留全體觀測列，分析時僅排除該變數的缺失儲存格。"
+        return _to_json({
+            "summary": json.loads(get_dataset_summary()),
+            "message": msg,
+            "changed": True,
+        })
+    elif strategy == "drop_rows":
         _DF = _DF.dropna(subset=target_cols).reset_index(drop=True)
         dropped = before_rows - len(_DF)
         msg = f"已刪除 {dropped} 列含缺失值的資料（剩餘 {len(_DF)} 列）。"
