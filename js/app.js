@@ -2837,11 +2837,25 @@
     $("btn-download-png").addEventListener("click", () => downloadPlot("png"));
     $("btn-download-svg").addEventListener("click", () => downloadPlot("svg"));
 
-    // Keyboard shortcut: press Enter to advance to next step when confirmation bar is visible
+    // Keyboard shortcuts: Enter -> next step; Home / ArrowLeft -> previous step
+    const TAB_ORDER = ["data", "stats", "plot", "dashboard"];
     document.addEventListener("keydown", (e) => {
-      if (e.key !== "Enter" || e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
+      if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       const el = e.target;
       const tag = el && el.tagName ? el.tagName.toUpperCase() : "";
+
+      if (e.key === "Home" || e.key === "ArrowLeft") {
+        if (tag === "TEXTAREA" || tag === "SELECT") return;
+        if (tag === "INPUT" && !["checkbox", "radio", "button", "submit"].includes((el.type || "").toLowerCase())) return;
+        const curIdx = TAB_ORDER.indexOf(state.activeTab);
+        if (curIdx > 0) {
+          e.preventDefault();
+          switchPrimaryTab(TAB_ORDER[curIdx - 1]);
+        }
+        return;
+      }
+
+      if (e.key !== "Enter") return;
       if (tag === "TEXTAREA" || tag === "A") return;
       if (tag === "INPUT" && !["checkbox", "radio", "range"].includes((el.type || "").toLowerCase())) return;
       if (el && el.id === "dropzone") return;
