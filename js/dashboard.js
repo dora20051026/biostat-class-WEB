@@ -166,6 +166,17 @@
     saveState();
   }
 
+  const selectedIds = new Set();
+
+  function updateSelectedCount() {
+    const validIds = new Set(handover.records.map((r) => r.id));
+    Array.from(selectedIds).forEach((id) => {
+      if (!validIds.has(id)) selectedIds.delete(id);
+    });
+    const el = $("handover-selected-count");
+    if (el) el.textContent = String(selectedIds.size);
+  }
+
   function renderRecordsList() {
     const listEl = $("handover-records-list");
     const badgeEl = $("handover-count-badge");
@@ -182,6 +193,7 @@
     });
 
     if (badgeEl) badgeEl.textContent = `${handover.records.length} 筆`;
+    updateSelectedCount();
 
     if (filtered.length === 0) {
       listEl.innerHTML = `<div class="handover-empty-hint">目前篩選條件下尚無紀錄。切換不同檔案或執行不同檢定方法時，結果都會自動累積在這裡，不會互相覆蓋。</div>`;
@@ -194,10 +206,14 @@
       card.className = "handover-record-card";
       const typeLabel = rec.kind === "plot" ? "圖表" : (rec.kind === "dataset" ? "資料集" : "統計檢定");
       const typeCls = rec.kind === "plot" ? "is-plot" : (rec.kind === "dataset" ? "is-dataset" : "");
+      const isChecked = selectedIds.has(rec.id);
 
       card.innerHTML = `
         <div class="handover-rec-top">
           <div class="handover-rec-badges">
+            <label class="handover-rec-check" title="勾選以批次彙整至交接檔">
+              <input type="checkbox" class="rec-select-cb" ${isChecked ? "checked" : ""} />
+            </label>
             <span class="handover-file-badge" title="${escapeHtml(rec.filename || "")}">${escapeHtml(rec.filename || "未命名")}</span>
             <span class="handover-type-badge ${typeCls}">${typeLabel}</span>
           </div>
@@ -212,11 +228,17 @@
         </div>
       `;
 
+      card.querySelector(".rec-select-cb").addEventListener("change", (e) => {
+        if (e.target.checked) selectedIds.add(rec.id);
+        else selectedIds.delete(rec.id);
+        updateSelectedCount();
+      });
       card.querySelector(".btn-rec-insert").addEventListener("click", () => {
         insertHtmlIntoEditor(buildRecordHtmlBlock(rec));
       });
       card.querySelector(".btn-rec-del").addEventListener("click", () => {
         handover.records = handover.records.filter((item) => item.id !== rec.id);
+        selectedIds.delete(rec.id);
         saveState();
         renderRecordsList();
       });
@@ -225,17 +247,17 @@
     });
   }
 
-  function compileAllRecordsIntoDoc() {
-    if (handover.records.length === 0) return;
+  function compileRecordsList(targetRecords, headingPrefix = "彙整分析紀錄") {
+    if (!targetRecords || targetRecords.length === 0) return;
 
     const byFile = new Map();
-    handover.records.forEach((rec) => {
+    targetRecords.forEach((rec) => {
       const fn = rec.filename || "未命名資料檔";
       if (!byFile.has(fn)) byFile.set(fn, []);
       byFile.get(fn).push(rec);
     });
 
-    const sections = [`<h2>彙整分析紀錄（依資料檔案分組 · 共 ${handover.records.length} 筆）</h2>`];
+    const sections = [`<h2>${escapeHtml(headingPrefix)}（依資料檔案分組 · 共 ${targetRecords.length} 筆）</h2>`];
     byFile.forEach((items, fn) => {
       sections.push(`<h3>📁 資料檔案：${escapeHtml(fn)}</h3>`);
       items.forEach((rec) => {
@@ -244,6 +266,16 @@
     });
 
     insertHtmlIntoEditor(sections.join("\n"));
+  }
+
+  function compileAllRecordsIntoDoc() {
+    compileRecordsList(handover.records, "彙整全部紀錄");
+  }
+
+  function compileSelectedRecordsIntoDoc() {
+    const picked = handover.records.filter((r) => selectedIds.has(r.id));
+    if (picked.length === 0) return;
+    compileRecordsList(picked, "已選取分析紀錄彙整");
   }
 
   function addRecord(entry, { force = false } = {}) {
@@ -375,6 +407,56 @@
     return lines.join("\n");
   }
 
+  function buildWordDocHtml() {
+    const editor = $("handover-doc-editor");
+    const bodyHtml = editor ? editor.innerHTML : handover.docHtml;
+    const m = handover.meta;
+    return `\uFEFF<html xmlns:o="urn:schemas-microsoft-com:office:office"
+xmlns:w="urn:schemas-microsoft-com:office:word"
+xmlns="http://www.w3.org/TR/REC-html40">
+<head>
+<meta charset="utf-8" />
+<title>${escapeHtml(m.title || "生物統計分析交接報告")}</title>
+<!--[if gte mso 9]><xml>
+<w:WordDocument>
+  <w:View>Print</w:View>
+  <w:Zoom>100</w:Zoom>
+  <w:DoNotOptimizeForBrowser/>
+</w:WordDocument>
+</xml><![endif]-->
+<style>
+  @page { size: A4; margin: 2cm; }
+  body { font-family: "Noto Sans TC", "Microsoft JhengHei", Calibri, sans-serif; color: #1e293b; font-size: 11pt; line-height: 1.6; }
+  h1 { font-size: 18pt; color: #0f172a; margin-bottom: 6pt; border-bottom: 2pt solid #0f766e; padding-bottom: 6pt; }
+  .meta-table { width: 100%; border-collapse: collapse; margin-bottom: 14pt; font-size: 10pt; }
+  .meta-table td { border: 1pt solid #cbd5e1; padding: 5pt 8pt; background: #f8fafc; }
+  h2 { font-size: 14pt; color: #0f172a; border-bottom: 1pt solid #cbd5e1; padding-bottom: 3pt; margin-top: 16pt; }
+  h3 { font-size: 12pt; color: #0f766e; margin-top: 12pt; }
+  table { width: 100%; border-collapse: collapse; margin: 8pt 0; font-size: 9.5pt; }
+  th, td { border: 1pt solid #94a3b8; padding: 4pt 7pt; text-align: left; }
+  th { background: #f1f5f9; font-weight: bold; }
+  .handover-block { border: 1pt solid #cbd5e1; border-left: 3pt solid #0284c7; padding: 8pt 10pt; margin: 10pt 0; background: #f8fafc; }
+  .handover-callout { border: 1pt solid #fcd34d; border-left: 3pt solid #d97706; padding: 8pt 10pt; margin: 10pt 0; background: #fffbeb; }
+  img { max-width: 100%; height: auto; }
+</style>
+</head>
+<body>
+  <h1>${escapeHtml(m.title || "生物統計分析交接報告")}</h1>
+  <table class="meta-table">
+    <tr>
+      <td><strong>研究／試驗專案：</strong>${escapeHtml(m.project || "—")}</td>
+      <td><strong>交接日期：</strong>${escapeHtml(m.date || "—")}</td>
+    </tr>
+    <tr>
+      <td><strong>交接人 (From)：</strong>${escapeHtml(m.from || "—")}</td>
+      <td><strong>接收人 (To)：</strong>${escapeHtml(m.to || "—")}</td>
+    </tr>
+  </table>
+  ${bodyHtml}
+</body>
+</html>`;
+  }
+
   function downloadBlob(content, filename, mimeType) {
     const blob = new Blob([content], { type: mimeType });
     const url = URL.createObjectURL(blob);
@@ -437,6 +519,20 @@
       });
     });
 
+    if ($("btn-handover-insert-table")) {
+      $("btn-handover-insert-table").addEventListener("click", () => {
+        insertHtmlIntoEditor(`
+          <table>
+            <thead><tr><th>項目</th><th>指標／數值</th><th>備註說明</th></tr></thead>
+            <tbody>
+              <tr><td>項目 1</td><td>—</td><td>請編輯內容</td></tr>
+              <tr><td>項目 2</td><td>—</td><td>請編輯內容</td></tr>
+            </tbody>
+          </table><p></p>
+        `.trim());
+      });
+    }
+
     if ($("btn-handover-insert-callout")) {
       $("btn-handover-insert-callout").addEventListener("click", () => {
         insertHtmlIntoEditor(`<div class="handover-callout"><strong>交接提醒：</strong>請在此輸入需要接手人特別留意的事項。</div><p></p>`);
@@ -449,6 +545,30 @@
       });
     }
 
+    if ($("btn-handover-select-all")) {
+      $("btn-handover-select-all").addEventListener("click", () => {
+        const fileFilter = $("handover-file-filter") ? $("handover-file-filter").value : "__ALL__";
+        const typeFilter = $("handover-type-filter") ? $("handover-type-filter").value : "__ALL__";
+        handover.records.forEach((r) => {
+          if ((fileFilter === "__ALL__" || r.filename === fileFilter) && (typeFilter === "__ALL__" || r.kind === typeFilter)) {
+            selectedIds.add(r.id);
+          }
+        });
+        renderRecordsList();
+      });
+    }
+
+    if ($("btn-handover-select-none")) {
+      $("btn-handover-select-none").addEventListener("click", () => {
+        selectedIds.clear();
+        renderRecordsList();
+      });
+    }
+
+    if ($("btn-handover-compile-selected")) {
+      $("btn-handover-compile-selected").addEventListener("click", compileSelectedRecordsIntoDoc);
+    }
+
     if ($("btn-handover-compile-all")) {
       $("btn-handover-compile-all").addEventListener("click", compileAllRecordsIntoDoc);
     }
@@ -456,8 +576,17 @@
     if ($("btn-handover-clear-records")) {
       $("btn-handover-clear-records").addEventListener("click", () => {
         handover.records = [];
+        selectedIds.clear();
         saveState();
         renderRecordsList();
+      });
+    }
+
+    if ($("btn-handover-export-word")) {
+      $("btn-handover-export-word").addEventListener("click", () => {
+        const wordHtml = buildWordDocHtml();
+        const safeName = (handover.meta.title || "handover_report").replace(/[^\w\u4e00-\u9fff-]+/g, "_");
+        downloadBlob(wordHtml, `${safeName}_${handover.meta.date || "report"}.doc`, "application/msword;charset=utf-8");
       });
     }
 

@@ -1244,9 +1244,10 @@
               <span>自動收錄分析紀錄</span>
             </label>
             <button id="btn-handover-compile-all" class="btn btn-primary btn-sm" type="button">一鍵彙整全部紀錄</button>
-            <button id="btn-handover-export-html" class="btn btn-secondary btn-sm" type="button">匯出交接檔 (.html)</button>
+            <button id="btn-handover-export-word" class="btn btn-secondary btn-sm" type="button">匯出 Word (.doc)</button>
+            <button id="btn-handover-export-html" class="btn btn-secondary btn-sm" type="button">匯出網頁 (.html)</button>
             <button id="btn-handover-export-md" class="btn btn-secondary btn-sm" type="button">匯出 Markdown (.md)</button>
-            <button id="btn-handover-print" class="btn btn-ghost btn-sm" type="button">列印 / 另存 PDF</button>
+            <button id="btn-handover-print" class="btn btn-ghost btn-sm" type="button">列印 / PDF</button>
           </div>
         </div>
 
@@ -1298,6 +1299,14 @@
             </select>
           </div>
 
+          <div class="handover-select-bar">
+            <div class="handover-select-btns">
+              <button id="btn-handover-select-all" class="btn btn-ghost btn-sm" type="button">全選</button>
+              <button id="btn-handover-select-none" class="btn btn-ghost btn-sm" type="button">取消全選</button>
+            </div>
+            <button id="btn-handover-compile-selected" class="btn btn-secondary btn-sm" type="button">彙整所選項目 (<span id="handover-selected-count">0</span>)</button>
+          </div>
+
           <div id="handover-records-list" class="handover-records-list">
             <div class="handover-empty-hint">
               尚無分析紀錄。當您在「01 上傳」、「02 統計檢定」或「03 畫布微調」完成分析時，系統會自動收錄於此；您也可點擊「＋ 加入交接檔」手動釘選。
@@ -1309,13 +1318,30 @@
         <div class="card handover-editor-pane">
           <div class="handover-editor-toolbar">
             <div class="handover-format-btns">
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="undo" title="復原">↶</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="redo" title="重做">↷</button>
+              <span class="toolbar-sep"></span>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="formatBlock" data-val="H2" title="大標題">H2</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="formatBlock" data-val="H3" title="小標題">H3</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="formatBlock" data-val="P" title="正文">正文</button>
+              <span class="toolbar-sep"></span>
               <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="bold" title="粗體"><strong>B</strong></button>
               <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="italic" title="斜體"><em>I</em></button>
-              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="formatBlock" data-val="H3" title="小標題">H3</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="underline" title="底線"><u>U</u></button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="strikeThrough" title="刪除線"><s>S</s></button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="hiliteColor" data-val="#fef08a" title="螢光標記">螢光</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="removeFormat" title="清除格式">清除</button>
+              <span class="toolbar-sep"></span>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="justifyLeft" title="靠左對齊">靠左</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="justifyCenter" title="置中對齊">置中</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="justifyRight" title="靠右對齊">靠右</button>
+              <span class="toolbar-sep"></span>
               <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="insertUnorderedList" title="項目符號">• 清單</button>
-              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="insertHorizontalRule" title="分隔線">— 分隔線</button>
-              <button type="button" id="btn-handover-insert-callout" class="btn btn-ghost btn-sm" title="插入交接提醒框">＋ 注意事項框</button>
-              <button type="button" id="btn-handover-insert-todo" class="btn btn-ghost btn-sm" title="插入待辦清單">＋ 待辦事項</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="insertOrderedList" title="編號清單">1. 編號</button>
+              <button type="button" class="btn btn-ghost btn-sm handover-cmd-btn" data-cmd="insertHorizontalRule" title="分隔線">— 線</button>
+              <button type="button" id="btn-handover-insert-table" class="btn btn-ghost btn-sm" title="插入 3×3 表格">＋ 表格</button>
+              <button type="button" id="btn-handover-insert-callout" class="btn btn-ghost btn-sm" title="插入交接提醒框">＋ 注意框</button>
+              <button type="button" id="btn-handover-insert-todo" class="btn btn-ghost btn-sm" title="插入待辦清單">＋ 待辦</button>
             </div>
             <div class="handover-editor-actions">
               <span id="handover-save-status" class="handover-save-status">已自動儲存</span>

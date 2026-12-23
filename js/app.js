@@ -150,6 +150,8 @@
       }
       if (!engineSource && typeof window.BIOSTAT_ENGINE_PY === "string") {
         engineSource = window.BIOSTAT_ENGINE_PY;
+      } else if (!engineSource && typeof window.BIOSTAT_ENGINE_SOURCE === "string") {
+        engineSource = window.BIOSTAT_ENGINE_SOURCE;
       }
       if (!engineSource) {
         throw new Error("無法讀取統計引擎程式碼（py/biostat_engine.py）。");
@@ -2596,13 +2598,26 @@
     });
 
     // Sample dataset buttons
-    const loadSample = () => {
-      if (typeof window.SAMPLE_DATASET_CSV === "string") {
-        const sName = window.SAMPLE_DATASET_NAME || "sample_clinical_trial.csv";
-        registerDatasetEntry(sName, window.SAMPLE_DATASET_CSV);
-        renderMultiFileBar(sName);
-        loadCsvIntoEngine(window.SAMPLE_DATASET_CSV, sName);
+    const loadSample = async () => {
+      if (!state.ready) {
+        showToast("Python 引擎尚未就緒，請稍候再試。", "warn");
+        return;
       }
+      const sName = window.SAMPLE_DATASET_NAME || "sample_clinical_trial.csv";
+      let csvText = typeof window.SAMPLE_DATASET_CSV === "string" ? window.SAMPLE_DATASET_CSV : "";
+      if (!csvText) {
+        try {
+          const resp = await fetch("./sample_clinical_trial.csv");
+          if (resp.ok) csvText = await resp.text();
+        } catch (_) {}
+      }
+      if (!csvText) {
+        showToast("找不到內建範例資料（sample_clinical_trial.csv）。", "error");
+        return;
+      }
+      registerDatasetEntry(sName, csvText);
+      renderMultiFileBar(sName);
+      await loadCsvIntoEngine(csvText, sName);
     };
     $("btn-load-sample").addEventListener("click", loadSample);
     $("btn-load-sample-header").addEventListener("click", loadSample);

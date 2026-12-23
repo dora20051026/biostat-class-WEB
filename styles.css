@@ -2529,6 +2529,45 @@ body,
   gap: 8px;
 }
 
+.handover-select-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px solid rgba(255, 255, 255, 0.78);
+}
+
+.handover-select-btns {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.handover-rec-check {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+}
+
+.handover-rec-check input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  accent-color: #0284c7;
+  cursor: pointer;
+}
+
+.toolbar-sep {
+  display: inline-block;
+  width: 1px;
+  height: 18px;
+  background: rgba(148, 163, 184, 0.45);
+  margin: 0 2px;
+}
+
 .handover-records-list {
   display: flex;
   flex-direction: column;
