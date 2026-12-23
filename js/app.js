@@ -2337,6 +2337,23 @@
       else if (res.test === "km_survival") renderKmSurvivalResult(res);
       else if (res.test === "cox_regression") renderCoxResult(res);
 
+      // Build clean snapshot for Handover Studio
+      const methodBtn = document.querySelector(`.method-btn[data-method="${method}"] .method-name`);
+      const methodTitle = methodBtn ? methodBtn.textContent.trim() : method;
+      const cloneOut = $("stats-results").cloneNode(true);
+      cloneOut.querySelectorAll(".btn-copy-apa, .btn-copy-table, button").forEach((b) => b.remove());
+      state.lastStatRecord = {
+        kind: "stat",
+        filename: state.datasetName || "未命名資料檔",
+        title: `${methodTitle}（${res.test || method}）`,
+        methodLabel: methodTitle,
+        summary: res.apa || "",
+        htmlSnippet: cloneOut.innerHTML,
+      };
+      if (window.HandoverBridge) {
+        window.HandoverBridge.addRecord(state.lastStatRecord);
+      }
+
       if (autoAdvance) {
         await syncPlotToStatisticalTest(method, res);
         $("step2-next-text").textContent = "已完成統計檢定並同步備妥預設圖表，檢視下方結果後即可點擊前往「03. 畫布微調」。";
@@ -2445,14 +2462,28 @@
         $("plot-empty-msg").textContent = `繪圖提示：${res.error}`;
         $("btn-download-png").disabled = true;
         $("btn-download-svg").disabled = true;
+        $("btn-pin-plot-to-handover").disabled = true;
       } else {
         $("plot-preview-img").src = res.image_data_url;
         $("plot-preview-img").classList.remove("hidden");
         $("plot-empty-msg").classList.add("hidden");
         $("btn-download-png").disabled = false;
         $("btn-download-svg").disabled = false;
+        $("btn-pin-plot-to-handover").disabled = false;
         state.plotRenderedOnce = true;
         updatePlotCaption();
+        const capEl = $("plot-caption");
+        state.lastPlotRecord = {
+          kind: "plot",
+          filename: state.datasetName || "未命名資料檔",
+          title: (cfg.title && cfg.title.trim()) ? cfg.title.trim() : `Seaborn 圖表（${state.activeChart}）`,
+          methodLabel: state.activeChart,
+          summary: capEl && !capEl.classList.contains("hidden") ? capEl.textContent.trim() : `${cfg.x || ""} vs ${cfg.y || ""}`.trim(),
+          imageDataUrl: res.image_data_url,
+        };
+        if (window.HandoverBridge) {
+          window.HandoverBridge.addRecord(state.lastPlotRecord);
+        }
       }
     } catch (err) {
       console.error(err);
@@ -2539,6 +2570,22 @@
           document.querySelector("#plot-workspace .plot-stage"),
         ]);
       });
+    });
+
+    $("btn-pin-stat-to-handover").addEventListener("click", () => {
+      if (!state.lastStatRecord || !window.HandoverBridge) return;
+      window.HandoverBridge.addRecord(state.lastStatRecord, { force: true });
+      showToast("已將目前統計檢定結果加入「04. 交接檔編輯」紀錄庫！", "success");
+    });
+
+    $("btn-pin-plot-to-handover").addEventListener("click", () => {
+      if (!state.lastPlotRecord || !window.HandoverBridge) return;
+      window.HandoverBridge.addRecord(state.lastPlotRecord, { force: true });
+      showToast("已將目前圖表加入「04. 交接檔編輯」紀錄庫！", "success");
+    });
+
+    $("btn-confirm-step3").addEventListener("click", () => {
+      switchPrimaryTab("dashboard");
     });
 
     $("btn-back-to-stats").addEventListener("click", () => {
@@ -3022,6 +3069,7 @@
       if (e.isComposing || e.ctrlKey || e.altKey || e.metaKey) return;
       const el = e.target;
       const tag = el && el.tagName ? el.tagName.toUpperCase() : "";
+      if (el && el.isContentEditable) return;
 
       if (e.key === "PageDown" || e.key === "ArrowDown") {
         if (tag === "TEXTAREA" || tag === "SELECT") return;
@@ -3064,6 +3112,9 @@
       } else if (state.activeTab === "stats" && !$("step2-next-bar").classList.contains("hidden")) {
         e.preventDefault();
         $("btn-confirm-step2").click();
+      } else if (state.activeTab === "plot") {
+        e.preventDefault();
+        $("btn-confirm-step3").click();
       }
     });
 

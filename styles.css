@@ -2458,3 +2458,347 @@ body,
   border-top: 1px solid rgba(255, 255, 255, 0.82);
   color: #1E293B;
 }
+
+/* ==================== Handover Studio (Tab 04) ==================== */
+.step-confirm-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.handover-header-card {
+  margin-bottom: 18px;
+}
+
+.handover-autocap-toggle {
+  background: rgba(255, 255, 255, 0.58);
+  padding: 5px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #1e293b;
+}
+
+.handover-meta-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.handover-layout {
+  display: grid;
+  grid-template-columns: 360px 1fr;
+  gap: 18px;
+  align-items: start;
+}
+
+@media (max-width: 1080px) {
+  .handover-layout {
+    grid-template-columns: 1fr;
+  }
+}
+
+.handover-history-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-height: 820px;
+}
+
+.handover-pane-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.handover-pane-head h3 {
+  font-size: 15px;
+  margin: 0 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.handover-filter-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.handover-records-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  overflow-y: auto;
+  padding-right: 4px;
+  max-height: 660px;
+}
+
+.handover-empty-hint {
+  padding: 20px 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.45);
+  border: 1px dashed rgba(30, 41, 59, 0.22);
+  font-size: 13px;
+  color: #475569;
+  line-height: 1.6;
+}
+
+.handover-record-card {
+  background: rgba(255, 255, 255, 0.65);
+  border: 1px solid rgba(255, 255, 255, 0.9);
+  border-radius: 12px;
+  padding: 11px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  box-shadow: 0 4px 14px rgba(31, 41, 55, 0.04);
+}
+
+.handover-rec-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.handover-rec-badges {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+
+.handover-file-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(14, 165, 233, 0.14);
+  color: #0369a1;
+  max-width: 170px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.handover-type-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(15, 118, 110, 0.14);
+  color: #0f766e;
+}
+
+.handover-type-badge.is-plot {
+  background: rgba(139, 92, 246, 0.14);
+  color: #6d28d9;
+}
+
+.handover-type-badge.is-dataset {
+  background: rgba(245, 158, 11, 0.14);
+  color: #b45309;
+}
+
+.handover-rec-time {
+  font-size: 11px;
+  color: #64748b;
+  font-family: var(--font-mono);
+}
+
+.handover-rec-title {
+  font-size: 13.5px;
+  font-weight: 700;
+  color: #1e293b;
+}
+
+.handover-rec-summary {
+  font-size: 12.2px;
+  color: #475569;
+  line-height: 1.5;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.handover-rec-thumb {
+  width: 100%;
+  max-height: 120px;
+  object-fit: contain;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  padding: 4px;
+}
+
+.handover-rec-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  justify-content: flex-end;
+}
+
+.handover-editor-pane {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.handover-editor-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.handover-format-btns,
+.handover-editor-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.handover-save-status {
+  font-size: 12px;
+  color: #047857;
+  font-weight: 600;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(16, 185, 129, 0.12);
+}
+
+.handover-doc-editor {
+  min-height: 620px;
+  background: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(226, 232, 240, 0.95);
+  border-radius: 12px;
+  padding: 26px 30px;
+  color: #1e293b;
+  font-size: 14.5px;
+  line-height: 1.72;
+  outline: none;
+  box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04);
+}
+
+.handover-doc-editor:focus {
+  border-color: rgba(14, 165, 233, 0.55);
+  box-shadow: 0 0 0 3px rgba(14, 165, 233, 0.14);
+}
+
+.handover-doc-editor h2,
+.handover-doc-editor h3 {
+  color: #0f172a;
+  margin: 18px 0 8px;
+}
+
+.handover-doc-editor h2 {
+  font-size: 19px;
+  border-bottom: 1.5px solid #e2e8f0;
+  padding-bottom: 6px;
+}
+
+.handover-doc-editor h3 {
+  font-size: 15.5px;
+}
+
+.handover-doc-editor p {
+  margin: 0 0 10px;
+}
+
+.handover-doc-editor ul,
+.handover-doc-editor ol {
+  margin: 0 0 12px 22px;
+}
+
+.handover-doc-editor hr {
+  border: none;
+  border-top: 1px solid #cbd5e1;
+  margin: 16px 0;
+}
+
+.handover-doc-editor .handover-block {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-left: 4px solid #0284c7;
+  border-radius: 10px;
+  padding: 14px 16px;
+  margin: 14px 0;
+}
+
+.handover-doc-editor .handover-callout {
+  background: #fffbeb;
+  border: 1px solid #fde68a;
+  border-left: 4px solid #d97706;
+  border-radius: 10px;
+  padding: 12px 15px;
+  margin: 12px 0;
+}
+
+.handover-doc-editor table {
+  width: 100%;
+  border-collapse: collapse;
+  margin: 10px 0;
+  font-size: 12.8px;
+}
+
+.handover-doc-editor th,
+.handover-doc-editor td {
+  border: 1px solid #cbd5e1;
+  padding: 6px 9px;
+  text-align: left;
+}
+
+.handover-doc-editor th {
+  background: #f1f5f9;
+  font-weight: 600;
+}
+
+.handover-doc-editor img {
+  max-width: 100%;
+  height: auto;
+  border: 1px solid #e2e8f0;
+  border-radius: 8px;
+  background: #ffffff;
+  margin: 8px 0;
+}
+
+@media print {
+  .app-header,
+  .glass-ambient,
+  .pyodide-banner,
+  .workflow-loader,
+  .toast-container,
+  .handover-header-card,
+  .handover-history-pane,
+  .handover-editor-toolbar,
+  .app-footer {
+    display: none !important;
+  }
+  body,
+  .app-main,
+  .handover-layout,
+  .handover-editor-pane {
+    background: #ffffff !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    display: block !important;
+    box-shadow: none !important;
+    border: none !important;
+  }
+  .handover-doc-editor {
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+  }
+}
