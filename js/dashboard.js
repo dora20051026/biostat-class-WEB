@@ -32,25 +32,29 @@
 
   function defaultDocTemplate() {
     return `
-      <h2>一、資料來源與前處理摘要</h2>
-      <p>請簡述本次交接涵蓋的資料檔案名稱、樣本數、缺失值處理策略（例如 Pairwise、刪除缺失列或統計填補）與測量尺度調整項目。</p>
-      <ul>
-        <li>主要資料檔：待補充</li>
-        <li>缺失值與尺度備註：待補充</li>
-      </ul>
-      <h2>二、多檔案與多方法統計分析結果</h2>
-      <p>您可以從左側「分析紀錄庫」點擊 <strong>＋ 插入交接檔</strong>，或點擊上方 <strong>「一鍵彙整全部紀錄」</strong>，將不同檔案與不同統計檢定（如描述統計、t 檢定、ANOVA、無母數檢定、KM 存活、Cox 迴歸）自動匯入此區並直接編輯。</p>
-      <h2>三、關鍵圖表與視覺化附錄</h2>
-      <p>可將「03. 畫布微調」產出的期刊級圖表加入紀錄庫並插入於此處，補充圖說與判讀重點。</p>
-      <h2>四、交接待辦與注意事項</h2>
-      <div class="handover-callout">
-        <strong>交接提醒：</strong>請確認最終採用的 p 值校正方式、參考組（Reference）設定與圖表 DPI 規格。
+      <div class="handover-template-placeholder">
+        <h2>交接文件編輯區</h2>
+        <p>請從左側「分析紀錄庫」勾選需要的檔案與統計／圖表結果，點擊 <strong>「彙整所選項目」</strong> 或 <strong>「一鍵彙整全部紀錄」</strong>，系統會自動產生完整交接內容並移除此提示。</p>
       </div>
-      <ul>
-        <li>[ ] 確認所有資料檔之測量尺度（連續／次序／名目／識別碼）</li>
-        <li>[ ] 覆核敏感度分析（有母數 vs. 無母數）結果是否一致</li>
-      </ul>
     `.trim();
+  }
+
+  function stripPlaceholderFromEditor(editor) {
+    if (!editor) return false;
+    let removed = false;
+    editor.querySelectorAll(".handover-template-placeholder").forEach((el) => {
+      el.remove();
+      removed = true;
+    });
+    // Also clean legacy default template text if saved in older localStorage
+    if (
+      editor.innerHTML.includes("請簡述本次交接涵蓋的資料檔案名稱") ||
+      editor.innerHTML.includes("主要資料檔：待補充")
+    ) {
+      editor.innerHTML = "";
+      removed = true;
+    }
+    return removed;
   }
 
   function saveState() {
@@ -155,9 +159,10 @@
   function insertHtmlIntoEditor(htmlChunk) {
     const editor = $("handover-doc-editor");
     if (!editor) return;
+    const hadPlaceholder = stripPlaceholderFromEditor(editor);
     editor.focus();
     const sel = window.getSelection();
-    if (sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
+    if (!hadPlaceholder && sel && sel.rangeCount > 0 && editor.contains(sel.anchorNode)) {
       document.execCommand("insertHTML", false, htmlChunk);
     } else {
       editor.insertAdjacentHTML("beforeend", htmlChunk);
@@ -250,6 +255,9 @@
   function compileRecordsList(targetRecords, headingPrefix = "彙整分析紀錄") {
     if (!targetRecords || targetRecords.length === 0) return;
 
+    const editor = $("handover-doc-editor");
+    if (editor) stripPlaceholderFromEditor(editor);
+
     const byFile = new Map();
     targetRecords.forEach((rec) => {
       const fn = rec.filename || "未命名資料檔";
@@ -257,13 +265,19 @@
       byFile.get(fn).push(rec);
     });
 
-    const sections = [`<h2>${escapeHtml(headingPrefix)}（依資料檔案分組 · 共 ${targetRecords.length} 筆）</h2>`];
+    const fileNames = Array.from(byFile.keys());
+    const sections = [
+      `<h2>一、納入交接資料檔案摘要（共 ${fileNames.length} 份資料、${targetRecords.length} 筆紀錄）</h2>`,
+      `<ul>${fileNames.map((fn) => `<li><strong>${escapeHtml(fn)}</strong>（${byFile.get(fn).length} 筆分析／圖表紀錄）</li>`).join("")}</ul>`,
+      `<h2>二、${escapeHtml(headingPrefix)}</h2>`,
+    ];
     byFile.forEach((items, fn) => {
       sections.push(`<h3>📁 資料檔案：${escapeHtml(fn)}</h3>`);
       items.forEach((rec) => {
         sections.push(buildRecordHtmlBlock(rec));
       });
     });
+    sections.push(`<h2>三、交接補充與待辦事項</h2><p>（可在此直接輸入補充說明或使用上方工具列加入待辦事項）</p>`);
 
     insertHtmlIntoEditor(sections.join("\n"));
   }
@@ -338,7 +352,7 @@
     table { width: 100%; border-collapse: collapse; margin: 10px 0; font-size: 13px; }
     th, td { border: 1px solid #cbd5e1; padding: 6px 9px; text-align: left; }
     th { background: #f1f5f9; }
-    img { max-width: 100%; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; }
+    img { display: block; max-width: 540px; max-height: 360px; width: auto; height: auto; border: 1px solid #e2e8f0; border-radius: 8px; background: #fff; margin: 10px auto; }
   </style>
 </head>
 <body>
@@ -437,7 +451,7 @@ xmlns="http://www.w3.org/TR/REC-html40">
   th { background: #f1f5f9; font-weight: bold; }
   .handover-block { border: 1pt solid #cbd5e1; border-left: 3pt solid #0284c7; padding: 8pt 10pt; margin: 10pt 0; background: #f8fafc; }
   .handover-callout { border: 1pt solid #fcd34d; border-left: 3pt solid #d97706; padding: 8pt 10pt; margin: 10pt 0; background: #fffbeb; }
-  img { max-width: 100%; height: auto; }
+  img { max-width: 480px; height: auto; }
 </style>
 </head>
 <body>

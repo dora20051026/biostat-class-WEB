@@ -2719,14 +2719,15 @@ body,
 
 .handover-doc-editor {
   min-height: 620px;
-  background: rgba(255, 255, 255, 0.92);
+  background: rgba(255, 255, 255, 0.94);
   border: 1px solid rgba(226, 232, 240, 0.95);
   border-radius: 12px;
-  padding: 26px 30px;
+  padding: 20px 24px;
   color: #1e293b;
-  font-size: 14.5px;
-  line-height: 1.72;
+  font-size: 13.5px;
+  line-height: 1.65;
   outline: none;
+  overflow-x: auto;
   box-shadow: inset 0 1px 3px rgba(15, 23, 42, 0.04);
 }
 
@@ -2738,32 +2739,33 @@ body,
 .handover-doc-editor h2,
 .handover-doc-editor h3 {
   color: #0f172a;
-  margin: 18px 0 8px;
+  margin: 14px 0 6px;
 }
 
 .handover-doc-editor h2 {
-  font-size: 19px;
+  font-size: 16.5px;
   border-bottom: 1.5px solid #e2e8f0;
-  padding-bottom: 6px;
+  padding-bottom: 5px;
 }
 
 .handover-doc-editor h3 {
-  font-size: 15.5px;
+  font-size: 14.2px;
+  color: #0f766e;
 }
 
 .handover-doc-editor p {
-  margin: 0 0 10px;
+  margin: 0 0 8px;
 }
 
 .handover-doc-editor ul,
 .handover-doc-editor ol {
-  margin: 0 0 12px 22px;
+  margin: 0 0 10px 20px;
 }
 
 .handover-doc-editor hr {
   border: none;
   border-top: 1px solid #cbd5e1;
-  margin: 16px 0;
+  margin: 14px 0;
 }
 
 .handover-doc-editor .handover-block {
@@ -2771,8 +2773,8 @@ body,
   border: 1px solid #e2e8f0;
   border-left: 4px solid #0284c7;
   border-radius: 10px;
-  padding: 14px 16px;
-  margin: 14px 0;
+  padding: 12px 14px;
+  margin: 12px 0;
 }
 
 .handover-doc-editor .handover-callout {
@@ -2780,22 +2782,24 @@ body,
   border: 1px solid #fde68a;
   border-left: 4px solid #d97706;
   border-radius: 10px;
-  padding: 12px 15px;
-  margin: 12px 0;
+  padding: 10px 14px;
+  margin: 10px 0;
+  font-size: 13px;
 }
 
 .handover-doc-editor table {
   width: 100%;
   border-collapse: collapse;
-  margin: 10px 0;
-  font-size: 12.8px;
+  margin: 8px 0;
+  font-size: 12px;
 }
 
 .handover-doc-editor th,
 .handover-doc-editor td {
   border: 1px solid #cbd5e1;
-  padding: 6px 9px;
+  padding: 5px 8px;
   text-align: left;
+  word-break: break-word;
 }
 
 .handover-doc-editor th {
@@ -2803,13 +2807,73 @@ body,
   font-weight: 600;
 }
 
-.handover-doc-editor img {
-  max-width: 100%;
+.handover-doc-editor img,
+.handover-doc-editor .embedded-plot-wrap img {
+  display: block;
+  max-width: min(100%, 540px);
+  max-height: 360px;
+  width: auto;
   height: auto;
+  object-fit: contain;
   border: 1px solid #e2e8f0;
   border-radius: 8px;
   background: #ffffff;
+  margin: 10px auto;
+  padding: 4px;
+}
+
+.handover-doc-editor .card {
+  background: #ffffff;
+  box-shadow: none;
+  border: 1px solid #e2e8f0;
+  padding: 10px 12px;
   margin: 8px 0;
+}
+
+.handover-doc-editor .card-header h2 {
+  font-size: 13.5px;
+  border-bottom: none;
+  margin: 0 0 2px;
+  padding-bottom: 0;
+}
+
+.handover-doc-editor .card-subtitle {
+  font-size: 11.5px;
+}
+
+.handover-doc-editor .stat-kpi-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 8px;
+  margin: 8px 0;
+}
+
+.handover-doc-editor .stat-kpi {
+  padding: 8px 10px;
+  background: #ffffff;
+  border: 1px solid #e2e8f0;
+  box-shadow: none;
+}
+
+.handover-doc-editor .stat-kpi-label {
+  font-size: 11px;
+}
+
+.handover-doc-editor .stat-kpi-val {
+  font-size: 15px;
+}
+
+.handover-doc-editor .stat-kpi-sub {
+  font-size: 11px;
+}
+
+.handover-doc-editor .apa-callout {
+  padding: 8px 12px;
+  font-size: 12.5px;
+  background: #f0fdfa;
+  border: 1px solid #ccfbf1;
+  box-shadow: none;
+  margin: 6px 0;
 }
 
 @media print {
