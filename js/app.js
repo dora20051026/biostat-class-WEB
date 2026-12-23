@@ -834,6 +834,102 @@
     fillSelect(g2El, cats, { preferred: cats[1] || cats[0] });
   }
 
+  function getColScale(colName) {
+    if (!state.summary || !colName) return null;
+    const found = state.summary.schema.find((c) => c.name === colName);
+    return found ? found.scale : null;
+  }
+
+  let pendingScaleSwitch = null;
+
+  function updateScaleAdvisor(method = state.activeMethod) {
+    const bar = $("scale-advisor-bar");
+    const textEl = $("scale-advisor-text");
+    const btn = $("btn-scale-switch");
+    if (!bar || !state.summary) return;
+
+    pendingScaleSwitch = null;
+    let msg = "";
+
+    if (method === "ttest") {
+      const mode = $("ttest-mode").value;
+      if (mode === "independent") {
+        const outCol = $("ttest-outcome").value;
+        if (getColScale(outCol) === "ordinal") {
+          msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Mann-Whitney U 檢定」。`;
+          pendingScaleSwitch = () => {
+            const grp = $("ttest-group").value;
+            const g1 = $("ttest-g1").value;
+            const g2 = $("ttest-g2").value;
+            document.querySelector('.method-btn[data-method="nonparam"]').click();
+            $("np-mode").value = "mann_whitney";
+            $("np-mode").dispatchEvent(new Event("change"));
+            $("np-outcome").value = outCol;
+            $("np-group").value = grp;
+            syncGroupLevels($("np-group"), $("np-g1"), $("np-g2"));
+            if (g1) $("np-g1").value = g1;
+            if (g2) $("np-g2").value = g2;
+            if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun("nonparam");
+          };
+        }
+      } else {
+        const p1 = $("ttest-pair1").value;
+        const p2 = $("ttest-pair2").value;
+        if (getColScale(p1) === "ordinal" || getColScale(p2) === "ordinal") {
+          msg = `配對變數含有次序尺度（Ordinal），建議改用無母數「Wilcoxon 符號等級檢定」。`;
+          pendingScaleSwitch = () => {
+            document.querySelector('.method-btn[data-method="nonparam"]').click();
+            $("np-mode").value = "wilcoxon";
+            $("np-mode").dispatchEvent(new Event("change"));
+            $("np-pair1").value = p1;
+            $("np-pair2").value = p2;
+            if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun("nonparam");
+          };
+        }
+      }
+    } else if (method === "anova") {
+      const outCol = $("anova-outcome").value;
+      if (getColScale(outCol) === "ordinal") {
+        msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Kruskal-Wallis H 檢定」。`;
+        pendingScaleSwitch = () => {
+          const grp = $("anova-group").value;
+          document.querySelector('.method-btn[data-method="nonparam"]').click();
+          $("np-mode").value = "kruskal";
+          $("np-mode").dispatchEvent(new Event("change"));
+          $("np-outcome").value = outCol;
+          $("np-group").value = grp;
+          if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun("nonparam");
+        };
+      }
+    } else if (method === "pearson" && $("corr-method").value === "pearson") {
+      const mode = $("pearson-mode").value;
+      let hasOrd = false;
+      if (mode === "pairwise") {
+        hasOrd = getColScale($("pearson-x").value) === "ordinal" || getColScale($("pearson-y").value) === "ordinal";
+      } else {
+        const checkedCols = Array.from($("pearson-matrix-cols").querySelectorAll("input:checked")).map((i) => i.value);
+        hasOrd = checkedCols.some((c) => getColScale(c) === "ordinal");
+      }
+      if (hasOrd) {
+        msg = `所選變數含有次序尺度（Ordinal），建議改用「Spearman」或「Kendall's τ-b」等級相關。`;
+        pendingScaleSwitch = () => {
+          $("corr-method").value = "spearman";
+          updateScaleAdvisor("pearson");
+          if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun("pearson");
+        };
+      }
+    }
+
+    if (msg) {
+      textEl.textContent = msg;
+      bar.classList.remove("hidden");
+      btn.classList.toggle("hidden", !pendingScaleSwitch);
+    } else {
+      bar.classList.add("hidden");
+      btn.classList.add("hidden");
+    }
+  }
+
   async function loadPlottersCatalog() {
     try {
       const fn = state.pyodide.globals.get("get_plotters_catalog");
@@ -2823,102 +2919,7 @@
         }
       }, 220);
     }
-
-    function getColScale(colName) {
-      if (!state.summary || !colName) return null;
-      const found = state.summary.schema.find((c) => c.name === colName);
-      return found ? found.scale : null;
-    }
-
-    let pendingScaleSwitch = null;
-
-    function updateScaleAdvisor(method = state.activeMethod) {
-      const bar = $("scale-advisor-bar");
-      const textEl = $("scale-advisor-text");
-      const btn = $("btn-scale-switch");
-      if (!bar || !state.summary) return;
-
-      pendingScaleSwitch = null;
-      let msg = "";
-
-      if (method === "ttest") {
-        const mode = $("ttest-mode").value;
-        if (mode === "independent") {
-          const outCol = $("ttest-outcome").value;
-          if (getColScale(outCol) === "ordinal") {
-            msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Mann-Whitney U 檢定」。`;
-            pendingScaleSwitch = () => {
-              const grp = $("ttest-group").value;
-              const g1 = $("ttest-g1").value;
-              const g2 = $("ttest-g2").value;
-              document.querySelector('.method-btn[data-method="nonparam"]').click();
-              $("np-mode").value = "mann_whitney";
-              $("np-mode").dispatchEvent(new Event("change"));
-              $("np-outcome").value = outCol;
-              $("np-group").value = grp;
-              syncGroupLevels($("np-group"), $("np-g1"), $("np-g2"));
-              if (g1) $("np-g1").value = g1;
-              if (g2) $("np-g2").value = g2;
-              scheduleAutoStatRun("nonparam");
-            };
-          }
-        } else {
-          const p1 = $("ttest-pair1").value;
-          const p2 = $("ttest-pair2").value;
-          if (getColScale(p1) === "ordinal" || getColScale(p2) === "ordinal") {
-            msg = `配對變數含有次序尺度（Ordinal），建議改用無母數「Wilcoxon 符號等級檢定」。`;
-            pendingScaleSwitch = () => {
-              document.querySelector('.method-btn[data-method="nonparam"]').click();
-              $("np-mode").value = "wilcoxon";
-              $("np-mode").dispatchEvent(new Event("change"));
-              $("np-pair1").value = p1;
-              $("np-pair2").value = p2;
-              scheduleAutoStatRun("nonparam");
-            };
-          }
-        }
-      } else if (method === "anova") {
-        const outCol = $("anova-outcome").value;
-        if (getColScale(outCol) === "ordinal") {
-          msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Kruskal-Wallis H 檢定」。`;
-          pendingScaleSwitch = () => {
-            const grp = $("anova-group").value;
-            document.querySelector('.method-btn[data-method="nonparam"]').click();
-            $("np-mode").value = "kruskal";
-            $("np-mode").dispatchEvent(new Event("change"));
-            $("np-outcome").value = outCol;
-            $("np-group").value = grp;
-            scheduleAutoStatRun("nonparam");
-          };
-        }
-      } else if (method === "pearson" && $("corr-method").value === "pearson") {
-        const mode = $("pearson-mode").value;
-        let hasOrd = false;
-        if (mode === "pairwise") {
-          hasOrd = getColScale($("pearson-x").value) === "ordinal" || getColScale($("pearson-y").value) === "ordinal";
-        } else {
-          const checkedCols = Array.from($("pearson-matrix-cols").querySelectorAll("input:checked")).map((i) => i.value);
-          hasOrd = checkedCols.some((c) => getColScale(c) === "ordinal");
-        }
-        if (hasOrd) {
-          msg = `所選變數含有次序尺度（Ordinal），建議改用「Spearman」或「Kendall's τ-b」等級相關。`;
-          pendingScaleSwitch = () => {
-            $("corr-method").value = "spearman";
-            updateScaleAdvisor("pearson");
-            scheduleAutoStatRun("pearson");
-          };
-        }
-      }
-
-      if (msg) {
-        textEl.textContent = msg;
-        bar.classList.remove("hidden");
-        btn.classList.toggle("hidden", !pendingScaleSwitch);
-      } else {
-        bar.classList.add("hidden");
-        btn.classList.add("hidden");
-      }
-    }
+    state.scheduleAutoStatRun = scheduleAutoStatRun;
 
     $("btn-scale-switch").addEventListener("click", () => {
       if (typeof pendingScaleSwitch === "function") {
