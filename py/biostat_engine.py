@@ -30,6 +30,8 @@ _RAW_DF = None
 _DF = None
 _RAW_TYPES = {}
 _COL_TYPES = {}
+_RAW_SCALES = {}
+_COL_SCALES = {}
 _CJK_FONT_NAME = None
 
 # Journal & Colorblind-Safe Palettes
@@ -135,9 +137,74 @@ def _infer_column_types(df):
     return col_types
 
 
+def _infer_column_scales(df, col_types):
+    """Infer 4-level biostatistical measurement scales: continuous, ordinal, nominal, id."""
+    import re
+    scales = {}
+    id_name_re = re.compile(r"(^id$|_id$|^id_|patient_?id|subject_?id|case_?id|sample_?id|record_?id|^mrn$|^source_file$)", re.I)
+    ord_name_re = re.compile(r"(stage|grade|score|likert|rank|level|severity|tier|class|ecog|nyha|asa|pain)", re.I)
+    ord_token_sets = [
+        {"low", "medium", "high"},
+        {"low", "moderate", "high"},
+        {"mild", "moderate", "severe"},
+        {"none", "mild", "moderate", "severe"},
+        {"poor", "fair", "good", "excellent"},
+        {"i", "ii", "iii", "iv"},
+        {"stage i", "stage ii", "stage iii", "stage iv"},
+        {"低", "中", "高"},
+        {"輕", "中", "重"},
+        {"輕微", "中度", "嚴重"},
+        {"無", "輕微", "中度", "嚴重"},
+    ]
+
+    for col in df.columns:
+        ctype = col_types.get(col, "categorical")
+        s = df[col]
+        non_null = s.dropna()
+        n_valid = len(non_null)
+        unique_n = int(non_null.nunique()) if n_valid > 0 else 0
+        col_clean = str(col).strip()
+
+        if id_name_re.search(col_clean) and (unique_n >= max(3, int(n_valid * 0.7)) or col_clean.lower() == "source_file"):
+            scales[col] = "id"
+            continue
+
+        if ctype == "categorical" and n_valid >= 15 and unique_n == n_valid:
+            scales[col] = "id"
+            continue
+
+        if ctype == "numeric":
+            is_int_like = False
+            if n_valid > 0:
+                vals = pd.to_numeric(non_null, errors="coerce").dropna()
+                if len(vals) > 0:
+                    is_int_like = bool(((vals % 1) == 0).all())
+                    vmin, vmax = float(vals.min()), float(vals.max())
+                else:
+                    vmin, vmax = 0.0, 0.0
+            else:
+                vmin, vmax = 0.0, 0.0
+
+            if ord_name_re.search(col_clean) and is_int_like and 2 <= unique_n <= 11:
+                scales[col] = "ordinal"
+            elif is_int_like and 3 <= unique_n <= 7 and 0 <= vmin and vmax <= 10 and not re.search(r"(age|time|day|month|year|dose|weight|height|bmi|bp|sbp|dbp)", col_clean, re.I):
+                scales[col] = "ordinal"
+            else:
+                scales[col] = "continuous"
+        else:
+            lower_vals = {str(v).strip().lower() for v in non_null.unique()} if n_valid > 0 else set()
+            is_ord_tokens = any(len(lower_vals & tset) >= 2 and lower_vals.issubset(tset | {"unknown", "na"}) for tset in ord_token_sets)
+            if is_ord_tokens or (ord_name_re.search(col_clean) and 2 <= unique_n <= 10):
+                scales[col] = "ordinal"
+            else:
+                scales[col] = "nominal"
+
+    return scales
+
+
 def load_csv_text(csv_text):
-    """Load CSV string into pandas DataFrame and auto-detect column types."""
-    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES
+    """Load CSV string into pandas DataFrame and auto-detect column types & scales."""
+    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES, _RAW_SCALES, _COL_SCALES
 
     na_vals = ["", "NA", "N/A", "na", "n/a", "NaN", "nan", "null", "NULL", "None", "."]
     df = pd.read_csv(io.StringIO(csv_text), keep_default_na=True, na_values=na_vals)
@@ -162,18 +229,21 @@ def load_csv_text(csv_text):
             df[col] = df[col].replace({"": np.nan})
 
     col_types = _infer_column_types(df)
+    col_scales = _infer_column_scales(df, col_types)
 
     _RAW_DF = df.copy(deep=True)
     _DF = df.copy(deep=True)
     _RAW_TYPES = dict(col_types)
     _COL_TYPES = dict(col_types)
+    _RAW_SCALES = dict(col_scales)
+    _COL_SCALES = dict(col_scales)
 
     return get_dataset_summary()
 
 
 def merge_csv_datasets(items_json):
     """Vertically concatenate multiple uploaded CSV datasets with a Source_File column."""
-    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES
+    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES, _RAW_SCALES, _COL_SCALES
     items = json.loads(items_json) if isinstance(items_json, str) else list(items_json)
     if not items:
         return _to_json({"error": "沒有可合併的資料集。"})
@@ -194,28 +264,33 @@ def merge_csv_datasets(items_json):
 
     df = pd.concat(frames, ignore_index=True, sort=False)
     col_types = _infer_column_types(df)
+    col_scales = _infer_column_scales(df, col_types)
 
     _RAW_DF = df.copy(deep=True)
     _DF = df.copy(deep=True)
     _RAW_TYPES = dict(col_types)
     _COL_TYPES = dict(col_types)
+    _RAW_SCALES = dict(col_scales)
+    _COL_SCALES = dict(col_scales)
 
     return get_dataset_summary()
 
 
 def clear_dataset():
     """Clear current working DataFrame and reset engine state."""
-    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES
+    global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES, _RAW_SCALES, _COL_SCALES
     _RAW_DF = None
     _DF = None
     _RAW_TYPES = {}
     _COL_TYPES = {}
+    _RAW_SCALES = {}
+    _COL_SCALES = {}
     return _to_json({"loaded": False})
 
 
 def set_column_type(col, new_type):
     """Manually override a column's type between 'numeric' and 'categorical'."""
-    global _DF, _COL_TYPES
+    global _DF, _COL_TYPES, _COL_SCALES
     if _DF is None or col not in _DF.columns:
         return _to_json({"error": f"找不到欄位：{col}"})
 
@@ -225,6 +300,8 @@ def set_column_type(col, new_type):
             return _to_json({"error": f"欄位「{col}」不包含可解析的數值內容，無法轉為數值型別。"})
         _DF[col] = converted
         _COL_TYPES[col] = "numeric"
+        if _COL_SCALES.get(col) not in ("continuous", "ordinal"):
+            _COL_SCALES[col] = "continuous"
     else:
         def _fmt_cat(v):
             if pd.isna(v):
@@ -234,6 +311,54 @@ def set_column_type(col, new_type):
             return str(v)
         _DF[col] = _DF[col].map(_fmt_cat)
         _COL_TYPES[col] = "categorical"
+        if _COL_SCALES.get(col) == "continuous":
+            _COL_SCALES[col] = "nominal"
+
+    return get_dataset_summary()
+
+
+def set_column_scale(col, new_scale):
+    """Manually override a column's measurement scale: continuous, ordinal, nominal, or id."""
+    global _DF, _COL_TYPES, _COL_SCALES
+    if _DF is None or col not in _DF.columns:
+        return _to_json({"error": f"找不到欄位：{col}"})
+    if new_scale not in ("continuous", "ordinal", "nominal", "id"):
+        return _to_json({"error": f"不支援的測量尺度：{new_scale}"})
+
+    if new_scale == "continuous":
+        converted = pd.to_numeric(_DF[col], errors="coerce")
+        if converted.notna().sum() == 0 and _DF[col].notna().sum() > 0:
+            return _to_json({"error": f"欄位「{col}」不包含可解析的數值內容，無法設為連續尺度。"})
+        _DF[col] = converted
+        _COL_TYPES[col] = "numeric"
+        _COL_SCALES[col] = "continuous"
+    elif new_scale == "ordinal":
+        # Keep numeric if already numeric or cleanly numeric; otherwise keep categorical
+        converted = pd.to_numeric(_DF[col], errors="coerce")
+        non_null_n = int(_DF[col].notna().sum())
+        if non_null_n > 0 and converted.notna().sum() == non_null_n:
+            _DF[col] = converted
+            _COL_TYPES[col] = "numeric"
+        else:
+            def _fmt_cat(v):
+                if pd.isna(v):
+                    return np.nan
+                if isinstance(v, (float, np.floating)) and v.is_integer():
+                    return str(int(v))
+                return str(v)
+            _DF[col] = _DF[col].map(_fmt_cat)
+            _COL_TYPES[col] = "categorical"
+        _COL_SCALES[col] = "ordinal"
+    else:
+        def _fmt_cat(v):
+            if pd.isna(v):
+                return np.nan
+            if isinstance(v, (float, np.floating)) and v.is_integer():
+                return str(int(v))
+            return str(v)
+        _DF[col] = _DF[col].map(_fmt_cat)
+        _COL_TYPES[col] = "categorical"
+        _COL_SCALES[col] = new_scale
 
     return get_dataset_summary()
 
@@ -251,6 +376,10 @@ def get_dataset_summary():
 
     numeric_cols = [c for c in _DF.columns if _COL_TYPES.get(c) == "numeric"]
     categorical_cols = [c for c in _DF.columns if _COL_TYPES.get(c) == "categorical"]
+    continuous_cols = [c for c in _DF.columns if _COL_SCALES.get(c) == "continuous"]
+    ordinal_cols = [c for c in _DF.columns if _COL_SCALES.get(c) == "ordinal"]
+    nominal_cols = [c for c in _DF.columns if _COL_SCALES.get(c) == "nominal"]
+    id_cols = [c for c in _DF.columns if _COL_SCALES.get(c) == "id"]
 
     schema = []
     for col in _DF.columns:
@@ -268,6 +397,7 @@ def get_dataset_summary():
         schema.append({
             "name": col,
             "type": _COL_TYPES.get(col, "categorical"),
+            "scale": _COL_SCALES.get(col, "continuous" if _COL_TYPES.get(col) == "numeric" else "nominal"),
             "valid_n": valid_n,
             "missing_n": miss_n,
             "missing_pct": round(miss_pct, 2),
@@ -282,6 +412,10 @@ def get_dataset_summary():
         "cols": cols,
         "numeric_cols": numeric_cols,
         "categorical_cols": categorical_cols,
+        "continuous_cols": continuous_cols,
+        "ordinal_cols": ordinal_cols,
+        "nominal_cols": nominal_cols,
+        "id_cols": id_cols,
         "total_missing": total_missing,
         "missing_pct": round(missing_pct, 2),
         "complete_rows": complete_rows,
@@ -394,6 +528,11 @@ def clean_missing_values(strategy, scope="all", selected_cols_json="[]", constan
             msg += "（" + "、".join(details[:5]) + ("..." if len(details) > 5 else "") + "）"
         if skipped_cat > 0:
             msg += f"；略過 {skipped_cat} 個類別缺失值。"
+        return _to_json({
+            "summary": json.loads(get_dataset_summary()),
+            "message": msg,
+            "changed": filled_total > 0,
+        })
     elif strategy == "impute_mode":
         filled_total = 0
         for col in target_cols:
@@ -411,6 +550,7 @@ def clean_missing_values(strategy, scope="all", selected_cols_json="[]", constan
         if constant_val is None or str(constant_val).strip() == "":
             return _to_json({"error": "請輸入自訂填補常數。"})
         filled_total = 0
+        skipped_num = 0
         for col in target_cols:
             n_miss = int(_DF[col].isna().sum())
             if n_miss == 0:
@@ -421,11 +561,18 @@ def clean_missing_values(strategy, scope="all", selected_cols_json="[]", constan
                     _DF[col] = _DF[col].fillna(num_val)
                     filled_total += n_miss
                 except ValueError:
-                    return _to_json({"error": f"欄位「{col}」為數值型別，無法以非數字「{constant_val}」填補。"})
+                    if scope == "all":
+                        skipped_num += n_miss
+                    else:
+                        return _to_json({"error": f"欄位「{col}」為數值型別，無法以非數字「{constant_val}」填補。"})
             else:
                 _DF[col] = _DF[col].fillna(str(constant_val))
                 filled_total += n_miss
+        if filled_total == 0 and skipped_num > 0:
+            return _to_json({"error": f"所選範圍內的缺失值皆屬於數值欄位，無法以非數字「{constant_val}」填補。"})
         msg = f"已以常數「{constant_val}」填補 {filled_total} 個缺失值。"
+        if skipped_num > 0:
+            msg += f"（略過 {skipped_num} 個數值欄位缺失值）"
     else:
         return _to_json({"error": f"不支援的清理策略：{strategy}"})
 
@@ -436,17 +583,37 @@ def clean_missing_values(strategy, scope="all", selected_cols_json="[]", constan
     })
 
 
-def reset_dataset():
-    """Restore original uploaded DataFrame and detected column types."""
-    global _DF, _COL_TYPES
+def restore_raw_data(preserve_types=True):
+    """Restore original uploaded DataFrame, optionally preserving manual column type/scale overrides."""
+    global _DF, _COL_TYPES, _COL_SCALES
     if _RAW_DF is None:
         return _to_json({"error": "尚無可還原的資料集"})
     _DF = _RAW_DF.copy(deep=True)
-    _COL_TYPES = dict(_RAW_TYPES)
+    if preserve_types:
+        for col in _DF.columns:
+            ctype = _COL_TYPES.get(col, _RAW_TYPES.get(col, "categorical"))
+            if ctype == "numeric":
+                _DF[col] = pd.to_numeric(_DF[col], errors="coerce")
+            else:
+                def _fmt_cat(v):
+                    if pd.isna(v):
+                        return np.nan
+                    if isinstance(v, (float, np.floating)) and v.is_integer():
+                        return str(int(v))
+                    return str(v)
+                _DF[col] = _DF[col].map(_fmt_cat)
+    else:
+        _COL_TYPES = dict(_RAW_TYPES)
+        _COL_SCALES = dict(_RAW_SCALES)
     return _to_json({
         "summary": json.loads(get_dataset_summary()),
         "message": f"已還原至原始資料（{len(_DF)} 列 × {_DF.shape[1]} 欄）。",
     })
+
+
+def reset_dataset():
+    """Restore original uploaded DataFrame and detected column types & scales."""
+    return restore_raw_data(preserve_types=False)
 
 
 def export_clean_csv():
@@ -2025,12 +2192,16 @@ def run_kruskal_wallis(outcome_col, group_col, run_dunn=True):
 
 
 def run_correlation(method="pearson", mode="pairwise", x_col="", y_col="", matrix_cols_json="[]"):
-    """Unified Pearson (parametric) & Spearman (non-parametric) correlation analysis."""
+    """Unified Pearson (parametric), Spearman & Kendall tau-b (non-parametric) correlation analysis."""
     if method == "pearson":
         return run_pearson(mode=mode, x_col=x_col, y_col=y_col, matrix_cols_json=matrix_cols_json)
 
     if _DF is None:
         return _to_json({"error": "尚未載入資料集"})
+
+    is_kendall = (method == "kendall")
+    method_label = "Kendall's τ-b 等級相關" if is_kendall else "Spearman 等級相關"
+    sym = "τ" if is_kendall else "ρ"
 
     if mode == "pairwise":
         if x_col not in _DF.columns or y_col not in _DF.columns:
@@ -2049,37 +2220,45 @@ def run_correlation(method="pearson", mode="pairwise", x_col="", y_col="", matri
         x = sub["x"].to_numpy(dtype=float)
         y = sub["y"].to_numpy(dtype=float)
         if np.std(x, ddof=1) == 0 or np.std(y, ddof=1) == 0:
-            return _to_json({"error": "其中一個變數為常數，無法計算 Spearman 相關係數。"})
+            return _to_json({"error": f"其中一個變數為常數，無法計算 {method_label} 係數。"})
 
-        res = stats.spearmanr(x, y)
-        r = float(res.statistic)
-        p_val = float(res.pvalue)
-        df_corr = n - 2
-        t_stat = (r * math.sqrt(df_corr / max(1e-15, 1.0 - r ** 2))) if abs(r) < 1.0 else float("inf")
-
-        # Bonett-Wright 95% CI for Spearman's rho
-        if n >= 4 and abs(r) < 1.0:
-            z = math.atanh(r)
-            se_z = math.sqrt((1.0 + (r ** 2) / 2.0) / (n - 3))
-            z_crit = float(stats.norm.ppf(0.975))
-            ci_low = math.tanh(z - z_crit * se_z)
-            ci_high = math.tanh(z + z_crit * se_z)
-        else:
+        if is_kendall:
+            res = stats.kendalltau(x, y, variant="b")
+            r = float(res.statistic)
+            p_val = float(res.pvalue)
+            df_corr = n - 2
+            t_stat = None
             ci_low = ci_high = None
+        else:
+            res = stats.spearmanr(x, y)
+            r = float(res.statistic)
+            p_val = float(res.pvalue)
+            df_corr = n - 2
+            t_stat = (r * math.sqrt(df_corr / max(1e-15, 1.0 - r ** 2))) if abs(r) < 1.0 else float("inf")
+
+            # Bonett-Wright 95% CI for Spearman's rho
+            if n >= 4 and abs(r) < 1.0:
+                z = math.atanh(r)
+                se_z = math.sqrt((1.0 + (r ** 2) / 2.0) / (n - 3))
+                z_crit = float(stats.norm.ppf(0.975))
+                ci_low = math.tanh(z - z_crit * se_z)
+                ci_high = math.tanh(z + z_crit * se_z)
+            else:
+                ci_low = ci_high = None
 
         direction = "正相關" if r > 0 else "負相關"
         abs_r = abs(r)
         strength = "極強" if abs_r >= 0.8 else ("強" if abs_r >= 0.6 else ("中等" if abs_r >= 0.4 else ("弱" if abs_r >= 0.2 else "極弱")))
         sig_word = "達統計顯著" if p_val < 0.05 else "未達統計顯著"
-        ci_str = f"95% CI [{ci_low:.3f}, {ci_high:.3f}]" if ci_low is not None else "95% CI N/A"
+        ci_str = f", 95% CI [{ci_low:.3f}, {ci_high:.3f}]" if ci_low is not None else ""
 
         apa = (
-            f"Spearman 等級相關分析顯示，{x_col} 與 {y_col} 呈{strength}{direction}且{sig_word}："
-            f"ρ = {r:.4f}, p = {_fmt_p(p_val)}, {ci_str}（n = {n}）。"
+            f"{method_label}分析顯示，{x_col} 與 {y_col} 呈{strength}{direction}且{sig_word}："
+            f"{sym} = {r:.4f}, p = {_fmt_p(p_val)}{ci_str}（n = {n}）。"
         )
 
         return _to_json({
-            "test": "spearman_pairwise",
+            "test": "kendall_pairwise" if is_kendall else "spearman_pairwise",
             "x_col": x_col,
             "y_col": y_col,
             "n": n,
@@ -2095,7 +2274,7 @@ def run_correlation(method="pearson", mode="pairwise", x_col="", y_col="", matri
             "apa": apa,
         })
 
-    # Spearman Matrix
+    # Spearman / Kendall Matrix
     cols = json.loads(matrix_cols_json) if isinstance(matrix_cols_json, str) else list(matrix_cols_json)
     cols = [c for c in cols if c in _DF.columns and _COL_TYPES.get(c) == "numeric"]
     if len(cols) < 2:
@@ -2115,7 +2294,7 @@ def run_correlation(method="pearson", mode="pairwise", x_col="", y_col="", matri
                 }).dropna()
                 n_pair = len(pair)
                 if n_pair >= 3 and pair["a"].std(ddof=1) > 0 and pair["b"].std(ddof=1) > 0:
-                    res = stats.spearmanr(pair["a"], pair["b"])
+                    res = stats.kendalltau(pair["a"], pair["b"], variant="b") if is_kendall else stats.spearmanr(pair["a"], pair["b"])
                     rv, pv = float(res.statistic), float(res.pvalue)
                     row_cells.append({
                         "r": rv, "p": pv, "p_formatted": _fmt_p(pv),
@@ -2126,7 +2305,7 @@ def run_correlation(method="pearson", mode="pairwise", x_col="", y_col="", matri
         matrix.append({"variable": c1, "cells": row_cells})
 
     return _to_json({
-        "test": "spearman_matrix",
+        "test": "kendall_matrix" if is_kendall else "spearman_matrix",
         "columns": cols,
         "matrix": matrix,
     })

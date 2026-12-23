@@ -536,7 +536,11 @@
     $("dataset-pill-meta").textContent = `${s.rows}×${s.cols} · NA:${s.total_missing}`;
 
     // KPI Cards
-    $("dataset-status-sub").textContent = `目前工作表：${state.datasetName}`;
+    const contN = (s.continuous_cols || []).length;
+    const ordN = (s.ordinal_cols || []).length;
+    const nomN = (s.nominal_cols || []).length;
+    const idN = (s.id_cols || []).length;
+    $("dataset-status-sub").textContent = `目前工作表：${state.datasetName}（連續 ${contN} · 次序 ${ordN} · 名目 ${nomN} · 識別碼 ${idN}）`;
     $("kpi-rows").textContent = s.rows.toLocaleString();
     $("kpi-cols").textContent = s.cols.toLocaleString();
     $("kpi-numeric").textContent = s.numeric_cols.length;
@@ -568,13 +572,22 @@
       const tr = document.createElement("tr");
       const missCls = col.missing_n > 0 ? "has-miss" : "no-miss";
       const exStr = col.examples.map((v) => escapeHtml(v)).join(", ");
+      const scale = col.scale || (col.type === "numeric" ? "continuous" : "nominal");
+      const scaleLabels = {
+        continuous: "連續 (Continuous)",
+        ordinal: "次序 (Ordinal)",
+        nominal: "名目 (Nominal)",
+        id: "識別碼 (ID)"
+      };
 
       tr.innerHTML = `
         <td><strong>${escapeHtml(col.name)}</strong></td>
         <td>
-          <select class="type-select-sm type-${col.type}" data-col="${escapeHtml(col.name)}">
-            <option value="numeric" ${col.type === "numeric" ? "selected" : ""}>數值 (Numeric)</option>
-            <option value="categorical" ${col.type === "categorical" ? "selected" : ""}>類別 (Categorical)</option>
+          <select class="type-select-sm scale-${scale}" data-col="${escapeHtml(col.name)}">
+            <option value="continuous" ${scale === "continuous" ? "selected" : ""}>連續 (Continuous)</option>
+            <option value="ordinal" ${scale === "ordinal" ? "selected" : ""}>次序 (Ordinal)</option>
+            <option value="nominal" ${scale === "nominal" ? "selected" : ""}>名目 (Nominal)</option>
+            <option value="id" ${scale === "id" ? "selected" : ""}>識別碼 (ID)</option>
           </select>
         </td>
         <td class="num-col">${col.valid_n}</td>
@@ -586,19 +599,19 @@
       const sel = tr.querySelector("select");
       sel.addEventListener("change", async (e) => {
         const colName = e.target.dataset.col;
-        const newType = e.target.value;
+        const newScale = e.target.value;
         try {
-          const res = JSON.parse(await callPython("set_column_type", colName, newType));
+          const res = JSON.parse(await callPython("set_column_scale", colName, newScale));
           if (res.error) {
             showToast(res.error, "error");
             renderSchemaTable();
             return;
           }
           state.summary = res;
-          state.cleanLogs.unshift(`欄位「${colName}」型別已切換為 ${newType === "numeric" ? "數值" : "類別"}`);
+          state.cleanLogs.unshift(`欄位「${colName}」尺度已切換為 ${scaleLabels[newScale] || newScale}`);
           renderDataUI();
           populateAllVariableSelectors();
-          showToast(`已更新欄位「${colName}」型別。`, "success");
+          showToast(`已更新欄位「${colName}」測量尺度。`, "success");
         } catch (err) {
           showToast(err.message, "error");
         }
@@ -610,14 +623,24 @@
 
   function renderCleanColPicker() {
     const picker = $("clean-col-picker");
+    const prevChecked = new Set(
+      Array.from(picker.querySelectorAll("input:checked")).map((i) => i.value)
+    );
+    const hasExisting = picker.querySelectorAll("input").length > 0;
     picker.innerHTML = "";
     state.summary.schema.forEach((col) => {
       const lbl = document.createElement("label");
       lbl.className = "checkbox-inline";
+      const isChecked = hasExisting ? prevChecked.has(col.name) : col.missing_n > 0;
       lbl.innerHTML = `
-        <input type="checkbox" value="${escapeHtml(col.name)}" ${col.missing_n > 0 ? "checked" : ""} />
+        <input type="checkbox" value="${escapeHtml(col.name)}" ${isChecked ? "checked" : ""} />
         <span>${escapeHtml(col.name)} <small style="color:var(--text-muted)">(NA: ${col.missing_n})</small></span>
       `;
+      lbl.querySelector("input").addEventListener("change", () => {
+        if ($("clean-scope").value === "selected") {
+          applyCleaningInBackground();
+        }
+      });
       picker.appendChild(lbl);
     });
   }
@@ -701,19 +724,25 @@
   function getGroupableCategoricals() {
     if (!state.summary) return [];
     const totalRows = state.summary.rows;
-    const allCats = state.summary.categorical_cols;
-    // Prefer categorical columns with 2..20 unique values (skip pure ID columns)
-    const good = state.summary.schema
-      .filter((c) => c.type === "categorical" && c.unique_n >= 2 && c.unique_n <= Math.min(25, Math.max(2, totalRows - 1)))
+    const nonIdCats = state.summary.schema
+      .filter((c) => c.scale !== "id" && c.type === "categorical")
       .map((c) => c.name);
-    return good.length > 0 ? good : allCats;
+    // Prefer categorical columns with 2..25 unique values (skip pure ID columns)
+    const good = state.summary.schema
+      .filter((c) => c.scale !== "id" && c.type === "categorical" && c.unique_n >= 2 && c.unique_n <= Math.min(25, Math.max(2, totalRows - 1)))
+      .map((c) => c.name);
+    return good.length > 0 ? good : nonIdCats;
   }
 
   function populateAllVariableSelectors() {
     if (!state.summary) return;
-    const numCols = state.summary.numeric_cols;
+    const numCols = state.summary.schema
+      .filter((c) => c.type === "numeric" && c.scale !== "id")
+      .map((c) => c.name);
     const catCols = getGroupableCategoricals();
-    const allCols = state.summary.schema.map((c) => c.name);
+    const allCols = state.summary.schema
+      .filter((c) => c.scale !== "id")
+      .map((c) => c.name);
 
     const prefOutcome = numCols.includes("Week12_CRP_mgL") ? "Week12_CRP_mgL" : numCols[0];
     const prefPair1 = numCols.includes("Baseline_CRP_mgL") ? "Baseline_CRP_mgL" : numCols[0];
@@ -776,6 +805,7 @@
     coxBox.innerHTML = "";
     const defaultCoxCovs = new Set(["Treatment_Group", "Age", "Baseline_CRP_mgL", "Smoking_Status"]);
     const candidateCovs = state.summary.schema.filter((c) => {
+      if (c.scale === "id") return false;
       if (c.name === prefTime || c.name === prefEvent) return false;
       if (c.type === "categorical" && c.unique_n > 20) return false;
       return true;
@@ -790,6 +820,7 @@
 
     // Plot selectors
     syncPlotVariableSelectors(prefGroup, prefOutcome, prefNumX, prefNumY, prefHue);
+    updateScaleAdvisor();
   }
 
   function syncGroupLevels(groupEl, g1El, g2El) {
@@ -949,9 +980,9 @@
 
   function syncPlotVariableSelectors(prefGroup, prefOutcome, prefNumX, prefNumY, prefHue) {
     if (!state.summary) return;
-    const numCols = state.summary.numeric_cols;
+    const numCols = state.summary.schema.filter((c) => c.type === "numeric" && c.scale !== "id").map((c) => c.name);
     const catCols = getGroupableCategoricals();
-    const allCols = state.summary.schema.map((c) => c.name);
+    const allCols = state.summary.schema.filter((c) => c.scale !== "id").map((c) => c.name);
     const meta = state.plotterMeta[state.activeChart] || { x: "cat", y: "num", hue: true };
 
     const hideXY = meta.x === "none" && meta.y === "none";
@@ -1911,9 +1942,12 @@
 
   function renderPearsonResult(res) {
     const out = $("stats-results");
-    if (res.test === "pearson_pairwise" || res.test === "spearman_pairwise") {
+    if (res.test === "pearson_pairwise" || res.test === "spearman_pairwise" || res.test === "kendall_pairwise") {
       const isSpearman = res.test === "spearman_pairwise";
-      const sym = isSpearman ? "Spearman ρ" : "Pearson r";
+      const isKendall = res.test === "kendall_pairwise";
+      const isRank = isSpearman || isKendall;
+      const sym = isKendall ? "Kendall's τ-b" : (isSpearman ? "Spearman ρ" : "Pearson r");
+      const sqLabel = isKendall ? "τ² (等級關聯)" : (isSpearman ? "ρ² (等級解釋量)" : "決定係數 R²");
       const sign = (res.intercept || 0) >= 0 ? "+" : "−";
       out.innerHTML = `
         ${makeApaCard(res.apa)}
@@ -1925,13 +1959,13 @@
             <div class="stat-kpi-sub">95% CI ${res.ci95_low !== null ? `[${fmtNum(res.ci95_low, 3)}, ${fmtNum(res.ci95_high, 3)}]` : "N/A"}</div>
           </div>
           <div class="stat-kpi">
-            <div class="stat-kpi-label">${isSpearman ? "ρ² (等級解釋量)" : "決定係數 R²"}</div>
+            <div class="stat-kpi-label">${sqLabel}</div>
             <div class="stat-kpi-val">${fmtNum(res.r_sq, 4)}</div>
             <div class="stat-kpi-sub">解釋比例：${(res.r_sq * 100).toFixed(1)}%</div>
           </div>
           <div class="stat-kpi">
             <div class="stat-kpi-label">t 統計量 (df)</div>
-            <div class="stat-kpi-val">${fmtNum(res.t_stat, 4)}</div>
+            <div class="stat-kpi-val">${res.t_stat !== null && res.t_stat !== undefined ? fmtNum(res.t_stat, 4) : "—"}</div>
             <div class="stat-kpi-sub">df = ${res.df}（有效配對 n = ${res.n}）</div>
           </div>
           <div class="stat-kpi">
@@ -1941,7 +1975,7 @@
           </div>
         </div>
 
-        ${!isSpearman ? `
+        ${!isRank ? `
         <div class="assumption-box info">
           <strong>簡易線性迴歸方程式（OLS）：</strong>
           <span class="stat-inline">${escapeHtml(res.y_col)} = ${fmtNum(res.slope, 4)} × ${escapeHtml(res.x_col)} ${sign} ${fmtNum(Math.abs(res.intercept), 4)}</span>
@@ -1953,6 +1987,8 @@
 
     // Correlation Matrix
     const isSpearmanMat = res.test === "spearman_matrix";
+    const isKendallMat = res.test === "kendall_matrix";
+    const matLabel = isKendallMat ? "Kendall's τ-b 等級" : (isSpearmanMat ? "Spearman 等級" : "Pearson 線性");
     function cellBg(r, diag) {
       if (diag) return "background:#f1f5f9;";
       if (r === null || r === undefined) return "";
@@ -1966,7 +2002,7 @@
       <div class="card">
         <div class="card-header">
           <div>
-            <h2>多變數 ${isSpearmanMat ? "Spearman 等級" : "Pearson 線性"}相關係數矩陣（Pairwise Complete）</h2>
+            <h2>多變數 ${matLabel}相關係數矩陣（Pairwise Complete）</h2>
             <p class="card-subtitle">各細格顯示相關係數、顯著性星號（* p&lt;.05, ** p&lt;.01, *** p&lt;.001）與雙尾 p 值；青綠色表正相關，玫紅色表負相關</p>
           </div>
         </div>
@@ -2297,7 +2333,7 @@
       else if (res.test === "kruskal_wallis") renderKruskalResult(res);
       else if (res.test === "oneway_anova") renderAnovaResult(res);
       else if (res.test === "chi_square") renderChiSquareResult(res);
-      else if (res.test === "pearson_pairwise" || res.test === "pearson_matrix" || res.test === "spearman_pairwise" || res.test === "spearman_matrix") renderPearsonResult(res);
+      else if (res.test === "pearson_pairwise" || res.test === "pearson_matrix" || res.test === "spearman_pairwise" || res.test === "spearman_matrix" || res.test === "kendall_pairwise" || res.test === "kendall_matrix") renderPearsonResult(res);
       else if (res.test === "km_survival") renderKmSurvivalResult(res);
       else if (res.test === "cox_regression") renderCoxResult(res);
 
@@ -2614,8 +2650,8 @@
 
       showWorkflowLoader("背景重新整理資料中...");
       try {
-        // Restore raw first before applying a newly selected strategy so switching strategies is non-destructive
-        await callPython("reset_dataset");
+        // Restore raw first while preserving manual column type/scale overrides
+        await callPython("restore_raw_data", true);
         const res = JSON.parse(
           await callPython("clean_missing_values", strategy, scope, JSON.stringify(selectedCols), constVal)
         );
@@ -2629,6 +2665,10 @@
         state.plotRenderedOnce = false;
         renderDataUI();
         populateAllVariableSelectors();
+        if (window.DashboardBridge) {
+          const cleanedCsv = await callPython("export_clean_csv");
+          if (cleanedCsv) window.DashboardBridge.loadCsvText(cleanedCsv, state.datasetName);
+        }
         showToast(`已於背景重新整理資料：${res.message}`, "info");
       } catch (err) {
         showToast(err.message, "error");
@@ -2643,6 +2683,12 @@
     });
     $("clean-scope").addEventListener("change", (e) => {
       $("clean-col-picker").classList.toggle("hidden", e.target.value !== "selected");
+      applyCleaningInBackground();
+    });
+    $("clean-constant-val").addEventListener("change", () => {
+      if ($("clean-strategy").value === "impute_constant") {
+        applyCleaningInBackground();
+      }
     });
 
     $("btn-apply-clean").addEventListener("click", applyCleaningInBackground);
@@ -2654,6 +2700,11 @@
           showToast(res.error, "error");
           return;
         }
+        $("clean-strategy").value = "pairwise";
+        $("clean-scope").value = "all";
+        $("clean-col-picker").innerHTML = "";
+        $("clean-col-picker").classList.add("hidden");
+        $("clean-constant-wrap").classList.add("hidden");
         state.summary = res.summary;
         state.previewPage = 1;
         state.cleanLogs.unshift(res.message);
@@ -2711,6 +2762,108 @@
       }, 220);
     }
 
+    function getColScale(colName) {
+      if (!state.summary || !colName) return null;
+      const found = state.summary.schema.find((c) => c.name === colName);
+      return found ? found.scale : null;
+    }
+
+    let pendingScaleSwitch = null;
+
+    function updateScaleAdvisor(method = state.activeMethod) {
+      const bar = $("scale-advisor-bar");
+      const textEl = $("scale-advisor-text");
+      const btn = $("btn-scale-switch");
+      if (!bar || !state.summary) return;
+
+      pendingScaleSwitch = null;
+      let msg = "";
+
+      if (method === "ttest") {
+        const mode = $("ttest-mode").value;
+        if (mode === "independent") {
+          const outCol = $("ttest-outcome").value;
+          if (getColScale(outCol) === "ordinal") {
+            msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Mann-Whitney U 檢定」。`;
+            pendingScaleSwitch = () => {
+              const grp = $("ttest-group").value;
+              const g1 = $("ttest-g1").value;
+              const g2 = $("ttest-g2").value;
+              document.querySelector('.method-btn[data-method="nonparam"]').click();
+              $("np-mode").value = "mann_whitney";
+              $("np-mode").dispatchEvent(new Event("change"));
+              $("np-outcome").value = outCol;
+              $("np-group").value = grp;
+              syncGroupLevels($("np-group"), $("np-g1"), $("np-g2"));
+              if (g1) $("np-g1").value = g1;
+              if (g2) $("np-g2").value = g2;
+              scheduleAutoStatRun("nonparam");
+            };
+          }
+        } else {
+          const p1 = $("ttest-pair1").value;
+          const p2 = $("ttest-pair2").value;
+          if (getColScale(p1) === "ordinal" || getColScale(p2) === "ordinal") {
+            msg = `配對變數含有次序尺度（Ordinal），建議改用無母數「Wilcoxon 符號等級檢定」。`;
+            pendingScaleSwitch = () => {
+              document.querySelector('.method-btn[data-method="nonparam"]').click();
+              $("np-mode").value = "wilcoxon";
+              $("np-mode").dispatchEvent(new Event("change"));
+              $("np-pair1").value = p1;
+              $("np-pair2").value = p2;
+              scheduleAutoStatRun("nonparam");
+            };
+          }
+        }
+      } else if (method === "anova") {
+        const outCol = $("anova-outcome").value;
+        if (getColScale(outCol) === "ordinal") {
+          msg = `依變數「${outCol}」為次序尺度（Ordinal），建議改用無母數「Kruskal-Wallis H 檢定」。`;
+          pendingScaleSwitch = () => {
+            const grp = $("anova-group").value;
+            document.querySelector('.method-btn[data-method="nonparam"]').click();
+            $("np-mode").value = "kruskal";
+            $("np-mode").dispatchEvent(new Event("change"));
+            $("np-outcome").value = outCol;
+            $("np-group").value = grp;
+            scheduleAutoStatRun("nonparam");
+          };
+        }
+      } else if (method === "pearson" && $("corr-method").value === "pearson") {
+        const mode = $("pearson-mode").value;
+        let hasOrd = false;
+        if (mode === "pairwise") {
+          hasOrd = getColScale($("pearson-x").value) === "ordinal" || getColScale($("pearson-y").value) === "ordinal";
+        } else {
+          const checkedCols = Array.from($("pearson-matrix-cols").querySelectorAll("input:checked")).map((i) => i.value);
+          hasOrd = checkedCols.some((c) => getColScale(c) === "ordinal");
+        }
+        if (hasOrd) {
+          msg = `所選變數含有次序尺度（Ordinal），建議改用「Spearman」或「Kendall's τ-b」等級相關。`;
+          pendingScaleSwitch = () => {
+            $("corr-method").value = "spearman";
+            updateScaleAdvisor("pearson");
+            scheduleAutoStatRun("pearson");
+          };
+        }
+      }
+
+      if (msg) {
+        textEl.textContent = msg;
+        bar.classList.remove("hidden");
+        btn.classList.toggle("hidden", !pendingScaleSwitch);
+      } else {
+        bar.classList.add("hidden");
+        btn.classList.add("hidden");
+      }
+    }
+
+    $("btn-scale-switch").addEventListener("click", () => {
+      if (typeof pendingScaleSwitch === "function") {
+        pendingScaleSwitch();
+      }
+    });
+
     document.querySelectorAll(".method-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
         const method = btn.dataset.method;
@@ -2718,6 +2871,7 @@
         document.querySelectorAll(".method-btn").forEach((b) => b.classList.toggle("active", b === btn));
         document.querySelectorAll(".params-pane").forEach((p) => p.classList.toggle("active", p.id === `params-${method}`));
         clearStatsOutput();
+        updateScaleAdvisor(method);
         scheduleAutoStatRun(method);
       });
     });
@@ -2725,6 +2879,7 @@
     // Listen to parameter changes inside Step 2 config card for automatic execution & advance
     document.querySelector("#panel-stats .stats-config-card").addEventListener("change", (e) => {
       if (e.target && e.target.closest(".params-pane")) {
+        updateScaleAdvisor(state.activeMethod);
         scheduleAutoStatRun(state.activeMethod);
       }
     });

@@ -280,8 +280,8 @@
           <div class="card">
             <div class="card-header">
               <div>
-                <h2>欄位自動辨識與型別管理</h2>
-                <p class="card-subtitle">系統已自動辨識數值／類別型別，您亦可手動切換以符合統計需求</p>
+                <h2>欄位自動辨識與測量尺度管理</h2>
+                <p class="card-subtitle">系統已自動辨識連續／次序／名目／識別碼四級尺度（識別碼將自動排除於統計與繪圖選單外）</p>
               </div>
             </div>
 
@@ -290,7 +290,7 @@
                 <thead>
                   <tr>
                     <th>欄位名稱</th>
-                    <th>變數型別</th>
+                    <th>測量尺度 (Scale)</th>
                     <th class="num-col">有效數</th>
                     <th class="num-col">缺失值 (%)</th>
                     <th class="num-col">唯一值</th>
@@ -622,6 +622,7 @@
                 <select id="corr-method" class="select-input">
                   <option value="pearson">Pearson 線性相關（有母數）</option>
                   <option value="spearman">Spearman 等級相關（無母數）</option>
+                  <option value="kendall">Kendall's τ-b 等級相關（無母數・多同分適用）</option>
                 </select>
               </div>
               <div class="form-group">
@@ -721,6 +722,15 @@
               <div id="cox-covariates" class="col-checkbox-list horizontal"></div>
             </div>
           </div>
+        </div>
+
+        <!-- Measurement Scale Advisor Bar -->
+        <div id="scale-advisor-bar" class="card scale-advisor-bar hidden">
+          <div class="scale-advisor-info">
+            <span class="scale-advisor-badge">尺度建議</span>
+            <span id="scale-advisor-text"></span>
+          </div>
+          <button id="btn-scale-switch" class="btn btn-secondary btn-sm hidden" type="button">一鍵切換至建議檢定</button>
         </div>
 
         <!-- Step 2 Confirmation Bar (review statistical results before jumping to Step 3) -->
