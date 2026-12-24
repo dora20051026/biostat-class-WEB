@@ -2546,15 +2546,7 @@
           $("anova-group").value,
           $("anova-tukey").checked
         );
-      } else if (method === "cox") {
-      const covs = Array.from($("cox-covariates").querySelectorAll("input:checked")).map((i) => i.value);
-      state.coxForestCovariates = covs;
-      setPlotChartModeUI("cox_forest");
-      $("plot-x").value = $("cox-time").value;
-      $("plot-y").value = $("cox-event").value;
-      if (covs.length > 0) $("plot-hue").value = covs[0];
-      $("plot-km-event-val").value = $("cox-event-val").value;
-    } else if (method === "chisq") {
+      } else if (method === "chisq") {
         jsonStr = await callPython(
           "run_chi_square",
           $("chisq-row").value,
