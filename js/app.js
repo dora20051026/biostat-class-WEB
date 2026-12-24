@@ -842,8 +842,8 @@
     const gCol = groupEl.value;
     const colInfo = state.summary.schema.find((c) => c.name === gCol);
     const cats = colInfo ? colInfo.categories : [];
-    fillSelect(g1El, cats, { preferred: cats[0] });
-    fillSelect(g2El, cats, { preferred: cats[1] || cats[0] });
+    fillSelect(g1El, cats, { preferred: cats[0], showScale: false });
+    fillSelect(g2El, cats, { preferred: cats[1] || cats[0], showScale: false });
   }
 
   function getColScale(colName) {
