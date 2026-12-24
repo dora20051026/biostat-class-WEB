@@ -631,7 +631,7 @@ def export_clean_csv():
     return _DF.to_csv(index=False)
 
 
-def binarize_column_by_cutoff(col, method="median", cutoff_val="", high_rule="ge", new_col=""):
+def binarize_column_by_cutoff(col, method="median", cutoff_val="", high_rule="gt", new_col=""):
     """Create a High vs. Low categorical group column from a numeric column using median, mean, or custom cutoff.
     Labels use '1_Low' and '2_High' so '1_Low' sorts first and becomes the automatic Reference level in Cox regression.
     """
