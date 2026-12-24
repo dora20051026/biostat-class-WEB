@@ -889,6 +889,14 @@
         if ($("np-outcome")?.value) pairs.push(["依變數", $("np-outcome").value]);
         if ($("np-group")?.value) pairs.push(["分組變數", $("np-group").value]);
       }
+    } else if (method === "cox") {
+      const covs = Array.from($("cox-covariates").querySelectorAll("input:checked")).map((i) => i.value);
+      state.coxForestCovariates = covs;
+      setPlotChartModeUI("cox_forest");
+      $("plot-x").value = $("cox-time").value;
+      $("plot-y").value = $("cox-event").value;
+      if (covs.length > 0) $("plot-hue").value = covs[0];
+      $("plot-km-event-val").value = $("cox-event-val").value;
     } else if (method === "chisq") {
       if ($("chisq-row")?.value) pairs.push(["列變數", $("chisq-row").value]);
       if ($("chisq-col")?.value) pairs.push(["欄變數", $("chisq-col").value]);
@@ -1075,15 +1083,22 @@
         sel.appendChild(grp);
       });
 
-      // Add KM Survival option in its own group
+      // Add KM Survival & Cox Forest Plot options in Survival Analysis group
       const survGrp = document.createElement("optgroup");
       survGrp.label = "存活分析";
       const kmOpt = document.createElement("option");
       kmOpt.value = "km";
       kmOpt.textContent = "KM Survival Plot (整體存活曲線)";
       survGrp.appendChild(kmOpt);
+
+      const coxOpt = document.createElement("option");
+      coxOpt.value = "cox_forest";
+      coxOpt.textContent = "Cox Forest Plot (HR 森林圖)";
+      survGrp.appendChild(coxOpt);
+
       sel.appendChild(survGrp);
       state.plotterMeta.km = { key: "km", label: "KM Survival Plot (整體存活曲線)", level: "figure", x: "num", y: "all", hue: true };
+      state.plotterMeta.cox_forest = { key: "cox_forest", label: "Cox Forest Plot (HR 森林圖)", level: "figure", x: "num", y: "all", hue: true };
 
       sel.value = state.activeChart;
     } catch (e) {
@@ -1211,13 +1226,20 @@
     $("plot-y-wrap").classList.toggle("hidden", meta.y === "none");
     $("plot-hue-wrap").classList.toggle("hidden", !meta.hue);
 
-    if (state.activeChart === "km") {
+    if (state.activeChart === "km" || state.activeChart === "cox_forest") {
       $("plot-x-label").textContent = "存活時間（Time）";
       $("plot-y-label").textContent = "事件狀態（Event）";
-      $("plot-hue-label").textContent = "分組曲線（選填）";
-      fillSelect($("plot-x"), numCols, { preferred: numCols.includes("OS_Months") ? "OS_Months" : numCols[0] });
-      fillSelect($("plot-y"), allCols, { preferred: allCols.includes("OS_Status") ? "OS_Status" : (catCols[0] || allCols[0]) });
-      fillSelect($("plot-hue"), catCols, { emptyLabel: "不分組（全體 OS）", preferred: prefGroup || (catCols.includes("Treatment_Group") ? "Treatment_Group" : "") });
+      if (state.activeChart === "cox_forest") {
+        $("plot-hue-label").textContent = "共變項（Cox Covariate）";
+        fillSelect($("plot-x"), numCols, { preferred: numCols.includes("OS_Months") ? "OS_Months" : numCols[0] });
+        fillSelect($("plot-y"), allCols, { preferred: allCols.includes("OS_Status") ? "OS_Status" : (catCols[0] || allCols[0]) });
+        fillSelect($("plot-hue"), allCols, { preferred: catCols[0] || numCols[0] });
+      } else {
+        $("plot-hue-label").textContent = "分組曲線（選填）";
+        fillSelect($("plot-x"), numCols, { preferred: numCols.includes("OS_Months") ? "OS_Months" : numCols[0] });
+        fillSelect($("plot-y"), allCols, { preferred: allCols.includes("OS_Status") ? "OS_Status" : (catCols[0] || allCols[0]) });
+        fillSelect($("plot-hue"), catCols, { emptyLabel: "不分組（全體 OS）", preferred: prefGroup || (catCols.includes("Treatment_Group") ? "Treatment_Group" : "") });
+      }
       return;
     }
 
@@ -2401,6 +2423,14 @@
       $("plot-km-risk").checked = $("km-risk").checked;
       $("plot-palette").value = $("km-palette").value;
       updatePaletteSwatch();
+    } else if (method === "cox") {
+      const covs = Array.from($("cox-covariates").querySelectorAll("input:checked")).map((i) => i.value);
+      state.coxForestCovariates = covs;
+      setPlotChartModeUI("cox_forest");
+      $("plot-x").value = $("cox-time").value;
+      $("plot-y").value = $("cox-event").value;
+      if (covs.length > 0) $("plot-hue").value = covs[0];
+      $("plot-km-event-val").value = $("cox-event-val").value;
     } else if (method === "chisq") {
       setPlotChartModeUI("countplot");
       $("plot-x").value = $("chisq-row").value;
@@ -2495,7 +2525,15 @@
           $("anova-group").value,
           $("anova-tukey").checked
         );
-      } else if (method === "chisq") {
+      } else if (method === "cox") {
+      const covs = Array.from($("cox-covariates").querySelectorAll("input:checked")).map((i) => i.value);
+      state.coxForestCovariates = covs;
+      setPlotChartModeUI("cox_forest");
+      $("plot-x").value = $("cox-time").value;
+      $("plot-y").value = $("cox-event").value;
+      if (covs.length > 0) $("plot-hue").value = covs[0];
+      $("plot-km-event-val").value = $("cox-event-val").value;
+    } else if (method === "chisq") {
         jsonStr = await callPython(
           "run_chi_square",
           $("chisq-row").value,
@@ -2641,6 +2679,8 @@
       km_ci: $("plot-km-ci").checked,
       km_censor: $("plot-km-censor").checked,
       km_risk: $("plot-km-risk").checked,
+      cox_covariates: chart === "cox_forest" ? (state.coxForestCovariates && state.coxForestCovariates.length > 0 ? state.coxForestCovariates : [$("plot-hue").value].filter(Boolean)) : [],
+      cox_ties: $("cox-ties") ? $("cox-ties").value : "efron",
       palette: $("plot-palette").value,
       style: $("plot-style").value,
       legend_pos: $("plot-legend-pos").value,
@@ -3152,6 +3192,23 @@
     $("plot-x").addEventListener("change", () => {
       if (state.activeChart === "barplot") syncBarOrderAndSigUI();
     });
+
+    function autoDetectEventVal(eventSelectEl, valInputEl) {
+      if (!state.summary || !eventSelectEl || !valInputEl) return;
+      const colInfo = state.summary.schema.find((c) => c.name === eventSelectEl.value);
+      if (!colInfo) return;
+      const vals = (colInfo.categories && colInfo.categories.length > 0 ? colInfo.categories : (colInfo.examples || []).map(String));
+      if (vals.length === 0) return;
+      if (vals.some((v) => v === "1" || v === "1.0")) {
+        valInputEl.value = "1";
+        return;
+      }
+      const eventKeywords = ["dead", "deceased", "1:deceased", "yes", "true", "event", "死亡"];
+      const matched = vals.find((v) => eventKeywords.includes(String(v).trim().toLowerCase()));
+      if (matched) valInputEl.value = matched;
+    }
+    $("km-event").addEventListener("change", () => autoDetectEventVal($("km-event"), $("km-event-val")));
+    $("cox-event").addEventListener("change", () => autoDetectEventVal($("cox-event"), $("cox-event-val")));
 
     $("btn-add-sig").addEventListener("click", () => {
       const a = $("sig-group-a").value;

@@ -206,7 +206,11 @@ def load_csv_text(csv_text):
     """Load CSV string into pandas DataFrame and auto-detect column types & scales."""
     global _RAW_DF, _DF, _RAW_TYPES, _COL_TYPES, _RAW_SCALES, _COL_SCALES
 
-    na_vals = ["", "NA", "N/A", "na", "n/a", "NaN", "nan", "null", "NULL", "None", "."]
+    na_vals = [
+        "", "NA", "N/A", "na", "n/a", "NaN", "nan", "null", "NULL", "None", ".",
+        "[Not Available]", "[Not Applicable]", "Not Available", "not available",
+        "not reported", "Not Reported", "Unknown", "unknown", "--", "-", "#N/A", "#VALUE!"
+    ]
     df = pd.read_csv(io.StringIO(csv_text), keep_default_na=True, na_values=na_vals)
 
     # Clean column names and strip surrounding whitespace in object columns
@@ -248,7 +252,11 @@ def merge_csv_datasets(items_json):
     if not items:
         return _to_json({"error": "沒有可合併的資料集。"})
 
-    na_vals = ["", "NA", "N/A", "na", "n/a", "NaN", "nan", "null", "NULL", "None", "."]
+    na_vals = [
+        "", "NA", "N/A", "na", "n/a", "NaN", "nan", "null", "NULL", "None", ".",
+        "[Not Available]", "[Not Applicable]", "Not Available", "not available",
+        "not reported", "Not Reported", "Unknown", "unknown", "--", "-", "#N/A", "#VALUE!"
+    ]
     frames = []
     for item in items:
         name = str(item.get("name", "file"))
@@ -1433,6 +1441,21 @@ def _build_figure(cfg):
         km_cfg = dict(cfg)
         km_cfg["time_col"] = time_col
         return _build_km_figure(sub, group_col, km_cfg)
+
+    if chart_type == "cox_forest":
+        time_col = cfg.get("x_col", "")
+        event_col = cfg.get("y_col", "")
+        event_val = cfg.get("km_event_val", "1")
+        ties = cfg.get("cox_ties", "efron")
+        covs = cfg.get("cox_covariates") or []
+        if not covs and cfg.get("hue_col"):
+            covs = [cfg.get("hue_col")]
+        if not covs:
+            raise ValueError("請於分組／共變項欄位選擇至少 1 個 Cox 迴歸變數。")
+        cox_res = json.loads(run_cox_regression(time_col, event_col, event_val, json.dumps(covs), ties))
+        if "error" in cox_res:
+            raise ValueError(cox_res["error"])
+        return _build_forest_figure(cox_res["terms"], cfg)
 
     if chart_type not in PLOTTERS:
         raise ValueError(f"未登記的繪圖類型：{chart_type}")
@@ -3006,13 +3029,17 @@ def _build_forest_figure(terms, cfg):
     plt.rcParams["svg.fonttype"] = "none"
 
     k = len(terms)
-    fig_h = max(3.2, min(10.0, 1.4 + 0.55 * k))
+    fig_w = max(7.5, min(14.0, float(cfg.get("width", 10.6))))
+    fig_h = max(3.2, min(12.0, float(cfg.get("height", max(3.6, 1.4 + 0.55 * k)))))
     fig, (ax_lbl, ax_fp, ax_txt) = plt.subplots(
-        1, 3, figsize=(10.6, fig_h), dpi=150,
+        1, 3, figsize=(fig_w, fig_h), dpi=150,
         gridspec_kw={"width_ratios": [2.9, 2.2, 2.1], "wspace": 0.12},
         sharey=True,
     )
     fig.patch.set_facecolor("white")
+    title_str = (cfg.get("title") or "").strip()
+    if title_str:
+        fig.suptitle(title_str, fontsize=float(cfg.get("font_title", 13)), fontweight="bold", y=0.99)
 
     y_pos = np.arange(k)[::-1]
     hrs = [t["hr"] for t in terms]
