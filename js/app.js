@@ -698,7 +698,14 @@
   }
 
   // ==================== Variable Selector Population ====================
-  function fillSelect(selectEl, items, { emptyLabel = null, preferred = null } = {}) {
+  const SCALE_SHORT_LABELS = {
+    continuous: "連續",
+    ordinal: "次序",
+    nominal: "名目",
+    id: "識別碼",
+  };
+
+  function fillSelect(selectEl, items, { emptyLabel = null, preferred = null, showScale = true } = {}) {
     const prev = selectEl.value;
     selectEl.innerHTML = "";
     if (emptyLabel !== null) {
@@ -707,10 +714,12 @@
       opt.textContent = emptyLabel;
       selectEl.appendChild(opt);
     }
+    const schemaMap = new Map((state.summary?.schema || []).map((c) => [c.name, c.scale]));
     items.forEach((item) => {
       const opt = document.createElement("option");
       opt.value = item;
-      opt.textContent = item;
+      const sc = showScale ? schemaMap.get(item) : null;
+      opt.textContent = sc && SCALE_SHORT_LABELS[sc] ? `${item} [${SCALE_SHORT_LABELS[sc]}]` : item;
       selectEl.appendChild(opt);
     });
 
@@ -845,7 +854,118 @@
 
   let pendingScaleSwitch = null;
 
+  const METHOD_SCALE_REQUIREMENTS = {
+    desc: "連續尺度（Mean ± SD · Shapiro-Wilk）、次序尺度（Median · IQR）、名目尺度（次數與百分比）",
+    ttest: "依變數須為「連續（Continuous）」；分組變數為「名目／次序（2 組）」",
+    anova: "依變數須為「連續（Continuous）」；分組因子為「名目／次序（≥ 2 組）」",
+    nonparam: "依變數適用「次序（Ordinal）」或非常態「連續」；分組為「名目／次序」",
+    chisq: "列變數與欄變數皆須為「名目（Nominal）」或「次序（Ordinal）」",
+    pearson: "Pearson 適用「連續 × 連續」；Spearman / Kendall's τ-b 適用「次序」或「連續」",
+    km: "存活時間須為「連續（> 0）」；事件狀態為「二元指標」；分組為「名目／次序」",
+    cox: "存活時間須為「連續（> 0）」；事件狀態為「二元指標」；共變項可為「連續／名目／次序」",
+  };
+
+  function getMethodKeyVars(method) {
+    const pairs = [];
+    if (method === "desc") {
+      if ($("desc-group")?.value) pairs.push(["分組變數", $("desc-group").value]);
+      if ($("desc-var")?.value) pairs.push(["指定變數", $("desc-var").value]);
+    } else if (method === "ttest") {
+      if ($("ttest-mode")?.value === "paired") {
+        if ($("ttest-pair1")?.value) pairs.push(["配對變數 1", $("ttest-pair1").value]);
+        if ($("ttest-pair2")?.value) pairs.push(["配對變數 2", $("ttest-pair2").value]);
+      } else {
+        if ($("ttest-outcome")?.value) pairs.push(["依變數", $("ttest-outcome").value]);
+        if ($("ttest-group")?.value) pairs.push(["分組變數", $("ttest-group").value]);
+      }
+    } else if (method === "anova") {
+      if ($("anova-outcome")?.value) pairs.push(["依變數", $("anova-outcome").value]);
+      if ($("anova-group")?.value) pairs.push(["分組因子", $("anova-group").value]);
+    } else if (method === "nonparam") {
+      if ($("np-mode")?.value === "wilcoxon") {
+        if ($("np-pair1")?.value) pairs.push(["配對變數 1", $("np-pair1").value]);
+        if ($("np-pair2")?.value) pairs.push(["配對變數 2", $("np-pair2").value]);
+      } else {
+        if ($("np-outcome")?.value) pairs.push(["依變數", $("np-outcome").value]);
+        if ($("np-group")?.value) pairs.push(["分組變數", $("np-group").value]);
+      }
+    } else if (method === "chisq") {
+      if ($("chisq-row")?.value) pairs.push(["列變數", $("chisq-row").value]);
+      if ($("chisq-col")?.value) pairs.push(["欄變數", $("chisq-col").value]);
+    } else if (method === "pearson") {
+      if ($("pearson-mode")?.value === "matrix") {
+        const cols = Array.from($("pearson-matrix-cols")?.querySelectorAll("input:checked") || []).map((i) => i.value);
+        cols.slice(0, 4).forEach((c) => pairs.push(["矩陣變數", c]));
+      } else {
+        if ($("pearson-x")?.value) pairs.push(["變數 X", $("pearson-x").value]);
+        if ($("pearson-y")?.value) pairs.push(["變數 Y", $("pearson-y").value]);
+      }
+    } else if (method === "km") {
+      if ($("km-time")?.value) pairs.push(["存活時間", $("km-time").value]);
+      if ($("km-event")?.value) pairs.push(["事件狀態", $("km-event").value]);
+      if ($("km-group")?.value) pairs.push(["分組變數", $("km-group").value]);
+    } else if (method === "cox") {
+      if ($("cox-time")?.value) pairs.push(["存活時間", $("cox-time").value]);
+      if ($("cox-event")?.value) pairs.push(["事件狀態", $("cox-event").value]);
+      const covs = Array.from($("cox-covariates")?.querySelectorAll("input:checked") || []).map((i) => i.value);
+      covs.slice(0, 4).forEach((c) => pairs.push(["共變項", c]));
+    }
+    return pairs;
+  }
+
+  function renderMethodScaleBar(method) {
+    const reqEl = $("method-scale-req");
+    const pillsEl = $("method-scale-pills");
+    if (!reqEl || !pillsEl || !state.summary) return;
+
+    reqEl.textContent = METHOD_SCALE_REQUIREMENTS[method] || "";
+    pillsEl.innerHTML = "";
+
+    const keyVars = getMethodKeyVars(method);
+    if (keyVars.length === 0) {
+      pillsEl.innerHTML = `<span class="muted" style="font-size:12px;">目前使用全體欄位或尚未選擇特定變數（可於下方選取變數並直接切換尺度）</span>`;
+      return;
+    }
+
+    keyVars.forEach(([role, colName]) => {
+      const sc = getColScale(colName) || "nominal";
+      const pill = document.createElement("div");
+      pill.className = "method-scale-pill";
+      pill.innerHTML = `
+        <span class="method-scale-pill-role">${escapeHtml(role)}</span>
+        <span class="method-scale-pill-name">${escapeHtml(colName)}</span>
+        <select class="type-select-sm scale-${sc}" aria-label="${escapeHtml(colName)} 測量尺度">
+          <option value="continuous" ${sc === "continuous" ? "selected" : ""}>連續</option>
+          <option value="ordinal" ${sc === "ordinal" ? "selected" : ""}>次序</option>
+          <option value="nominal" ${sc === "nominal" ? "selected" : ""}>名目</option>
+          <option value="id" ${sc === "id" ? "selected" : ""}>識別碼</option>
+        </select>
+      `;
+      pill.querySelector("select").addEventListener("change", async (e) => {
+        const newScale = e.target.value;
+        try {
+          const res = JSON.parse(await callPython("set_column_scale", colName, newScale));
+          if (res.error) {
+            showToast(res.error, "error");
+            renderMethodScaleBar(method);
+            return;
+          }
+          state.summary = res;
+          state.cleanLogs.unshift(`於統計檢定調整欄位「${colName}」尺度為 ${SCALE_SHORT_LABELS[newScale] || newScale}`);
+          renderDataUI();
+          populateAllVariableSelectors();
+          showToast(`已將「${colName}」測量尺度更新為 ${SCALE_SHORT_LABELS[newScale] || newScale}。`, "success");
+          if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun(method);
+        } catch (err) {
+          showToast(err.message, "error");
+        }
+      });
+      pillsEl.appendChild(pill);
+    });
+  }
+
   function updateScaleAdvisor(method = state.activeMethod) {
+    renderMethodScaleBar(method);
     const bar = $("scale-advisor-bar");
     const textEl = $("scale-advisor-text");
     const btn = $("btn-scale-switch");

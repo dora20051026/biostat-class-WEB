@@ -2478,6 +2478,68 @@ body,
   gap: 8px;
 }
 
+.method-scale-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 14px;
+  margin-bottom: 14px;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.56);
+  border: 1px solid rgba(255, 255, 255, 0.88);
+  border-left: 3px solid rgba(2, 132, 199, 0.72);
+}
+
+.method-scale-head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.method-scale-badge {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 9px;
+  border-radius: 999px;
+  background: rgba(2, 132, 199, 0.14);
+  color: #0369a1;
+  border: 1px solid rgba(2, 132, 199, 0.28);
+}
+
+.method-scale-req {
+  font-size: 12.5px;
+  color: #334155;
+}
+
+.method-scale-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.method-scale-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px 4px 10px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.78);
+  border: 1px solid rgba(203, 213, 225, 0.85);
+  font-size: 12px;
+  color: #1e293b;
+}
+
+.method-scale-pill-role {
+  color: #64748b;
+  font-weight: 600;
+}
+
+.method-scale-pill-name {
+  font-weight: 700;
+  color: #0f172a;
+}
+
 /* ==================== Handover Studio (Tab 04) ==================== */
 .step-confirm-actions {
   display: flex;
