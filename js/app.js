@@ -757,6 +757,9 @@
     const prefTime = numCols.includes("OS_Months") ? "OS_Months" : numCols[0];
     const prefEvent = allCols.includes("OS_Status") ? "OS_Status" : (catCols[0] || allCols[0]);
 
+    // Split tool numeric column selector
+    if ($("split-col")) fillSelect($("split-col"), numCols, { preferred: numCols.includes("MSLN") ? "MSLN" : numCols[0] });
+
     // Descriptive
     fillSelect($("desc-group"), catCols, { emptyLabel: "不分組（全體樣本）" });
     fillSelect($("desc-var"), allCols, { emptyLabel: "全部欄位" });
@@ -2718,6 +2721,49 @@
     $("btn-load-sample").addEventListener("click", loadSample);
     $("btn-load-sample-header").addEventListener("click", loadSample);
     document.querySelectorAll(".btn-load-sample-inline").forEach((b) => b.addEventListener("click", loadSample));
+
+    // Median / Cutoff Split Tool
+    if ($("split-method")) {
+      $("split-method").addEventListener("change", (e) => {
+        $("split-custom-wrap").classList.toggle("hidden", e.target.value !== "custom");
+      });
+    }
+    if ($("btn-apply-split")) {
+      $("btn-apply-split").addEventListener("click", async () => {
+        if (!state.summary) {
+          showToast("請先載入資料集。", "warn");
+          return;
+        }
+        const col = $("split-col").value;
+        const method = $("split-method").value;
+        const customVal = $("split-custom-val").value;
+        const highRule = $("split-rule").value;
+        const newName = $("split-new-name").value;
+        try {
+          const res = JSON.parse(await callPython("binarize_column_by_cutoff", col, method, customVal, highRule, newName));
+          if (res.error) {
+            showToast(res.error, "error");
+            return;
+          }
+          state.summary = res.summary;
+          state.cleanLogs.unshift(res.message);
+          state.plotRenderedOnce = false;
+          renderDataUI();
+          populateAllVariableSelectors();
+          if (window.HandoverBridge) {
+            window.HandoverBridge.addRecord({
+              kind: "dataset",
+              filename: state.datasetName || "未命名資料檔",
+              title: `高低表現分群：${res.new_col}`,
+              summary: res.message,
+            });
+          }
+          showToast(res.message, "success");
+        } catch (err) {
+          showToast(`分群失敗：${err.message}`, "error");
+        }
+      });
+    }
 
     // File Dropzone
     const dropzone = $("dropzone");

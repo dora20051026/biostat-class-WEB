@@ -2459,6 +2459,25 @@ body,
   color: #1E293B;
 }
 
+.split-tool-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px dashed rgba(148, 163, 184, 0.5);
+}
+
+.split-tool-title {
+  font-size: 13px;
+  font-weight: 700;
+  color: #0f172a;
+  margin-bottom: 8px;
+}
+
+.split-tool-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 8px;
+}
+
 /* ==================== Handover Studio (Tab 04) ==================== */
 .step-confirm-actions {
   display: flex;

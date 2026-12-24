@@ -623,6 +623,72 @@ def export_clean_csv():
     return _DF.to_csv(index=False)
 
 
+def binarize_column_by_cutoff(col, method="median", cutoff_val="", high_rule="ge", new_col=""):
+    """Create a High vs. Low categorical group column from a numeric column using median, mean, or custom cutoff.
+    Labels use '1_Low' and '2_High' so '1_Low' sorts first and becomes the automatic Reference level in Cox regression.
+    """
+    global _DF, _COL_TYPES, _COL_SCALES
+    if _DF is None:
+        return _to_json({"error": "尚未載入資料集"})
+    if col not in _DF.columns:
+        return _to_json({"error": f"找不到欄位：{col}"})
+
+    s = pd.to_numeric(_DF[col], errors="coerce")
+    valid = s.dropna()
+    if len(valid) < 2:
+        return _to_json({"error": f"欄位「{col}」有效數值少於 2 筆，無法進行分群。"})
+
+    if method == "median":
+        cutoff = float(valid.median())
+        method_label = "中位數 (Median)"
+    elif method == "mean":
+        cutoff = float(valid.mean())
+        method_label = "平均數 (Mean)"
+    elif method == "custom":
+        try:
+            cutoff = float(cutoff_val)
+        except (TypeError, ValueError):
+            return _to_json({"error": "請輸入有效的自訂切點數值。"})
+        method_label = "自訂切點"
+    else:
+        return _to_json({"error": f"不支援的分群方式：{method}"})
+
+    target_name = str(new_col).strip() if str(new_col).strip() else f"{col}_Group"
+    if high_rule == "gt":
+        is_high = s > cutoff
+        rule_desc = f"> {cutoff:.4g}"
+    else:
+        is_high = s >= cutoff
+        rule_desc = f"≥ {cutoff:.4g}"
+
+    grouped = pd.Series(np.nan, index=_DF.index, dtype=object)
+    valid_mask = s.notna()
+    grouped.loc[valid_mask & is_high] = "2_High"
+    grouped.loc[valid_mask & (~is_high)] = "1_Low"
+
+    _DF[target_name] = grouped
+    _COL_TYPES[target_name] = "categorical"
+    _COL_SCALES[target_name] = "nominal"
+
+    n_low = int((grouped == "1_Low").sum())
+    n_high = int((grouped == "2_High").sum())
+    if n_low == 0 or n_high == 0:
+        return _to_json({"error": f"以切點 {cutoff:.4g} 分群後其中一組樣本數為 0（1_Low={n_low}, 2_High={n_high}），請調整切點或分群規則。"})
+
+    msg = (
+        f"已依「{col}」{method_label} = {cutoff:.4g} 建立分群欄位「{target_name}」："
+        f"1_Low (Ref, n={n_low}) vs. 2_High ({rule_desc}, n={n_high})。"
+    )
+    return _to_json({
+        "summary": json.loads(get_dataset_summary()),
+        "new_col": target_name,
+        "cutoff": cutoff,
+        "n_low": n_low,
+        "n_high": n_high,
+        "message": msg,
+    })
+
+
 # ============================================================
 # 2. Statistical Analyses (R / SPSS / SciPy-consistent)
 # ============================================================

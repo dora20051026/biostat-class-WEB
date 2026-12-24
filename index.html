@@ -273,6 +273,43 @@
                   <li class="muted">尚無清理操作</li>
                 </ul>
               </div>
+
+              <!-- Median / Cutoff Binarization Tool -->
+              <div class="split-tool-box">
+                <div class="split-tool-title">數值欄位分群（中位數 / 自訂切點，自動設 1_Low 為 Reference）</div>
+                <div class="split-tool-grid">
+                  <div class="form-group">
+                    <label for="split-col">欲分群數值欄位</label>
+                    <select id="split-col" class="select-input"></select>
+                  </div>
+                  <div class="form-group">
+                    <label for="split-method">分群切點基準</label>
+                    <select id="split-method" class="select-input">
+                      <option value="median">中位數（Median Split）</option>
+                      <option value="mean">平均數（Mean）</option>
+                      <option value="custom">自訂數值切點</option>
+                    </select>
+                  </div>
+                  <div id="split-custom-wrap" class="form-group hidden">
+                    <label for="split-custom-val">自訂切點數值</label>
+                    <input type="number" step="any" id="split-custom-val" class="text-input" placeholder="例如：5.0" />
+                  </div>
+                  <div class="form-group">
+                    <label for="split-rule">高表現組定義</label>
+                    <select id="split-rule" class="select-input">
+                      <option value="ge">≥ 切點為高表現組 (2_High)</option>
+                      <option value="gt">&gt; 切點為高表現組 (2_High)</option>
+                    </select>
+                  </div>
+                  <div class="form-group">
+                    <label for="split-new-name">新欄位名稱（選填）</label>
+                    <input type="text" id="split-new-name" class="text-input" placeholder="預設：{欄位}_Group" />
+                  </div>
+                </div>
+                <div class="btn-row" style="margin-top:8px;">
+                  <button id="btn-apply-split" class="btn btn-secondary btn-sm" type="button">建立高低表現分群欄位</button>
+                </div>
+              </div>
             </div>
           </div>
 
