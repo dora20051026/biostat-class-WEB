@@ -955,7 +955,6 @@
           renderDataUI();
           populateAllVariableSelectors();
           showToast(`已將「${colName}」測量尺度更新為 ${SCALE_SHORT_LABELS[newScale] || newScale}。`, "success");
-          if (typeof state.scheduleAutoStatRun === "function") state.scheduleAutoStatRun(method);
         } catch (err) {
           showToast(err.message, "error");
         }
@@ -3074,16 +3073,9 @@
       renderPreviewTable();
     });
 
-    // Statistical Analysis Sub-tabs & Auto-Advance Trigger
-    let statAutoTimer = null;
-    function scheduleAutoStatRun(method) {
-      if (state.activeTab !== "stats" || !state.summary) return;
-      clearTimeout(statAutoTimer);
-      statAutoTimer = setTimeout(() => {
-        if (areStatParamsReady(method)) {
-          executeSelectedStat(method, { autoAdvance: true });
-        }
-      }, 220);
+    // Statistical Analysis Sub-tabs (wait for user to click Execute button)
+    function scheduleAutoStatRun(_method) {
+      // Manual execution mode: only update UI/scale bar on selection; execute on button click.
     }
     state.scheduleAutoStatRun = scheduleAutoStatRun;
 
@@ -3101,15 +3093,13 @@
         document.querySelectorAll(".params-pane").forEach((p) => p.classList.toggle("active", p.id === `params-${method}`));
         clearStatsOutput();
         updateScaleAdvisor(method);
-        scheduleAutoStatRun(method);
       });
     });
 
-    // Listen to parameter changes inside Step 2 config card for automatic execution & advance
+    // Listen to parameter changes inside Step 2 config card to refresh scale bar/advisor only
     document.querySelector("#panel-stats .stats-config-card").addEventListener("change", (e) => {
       if (e.target && e.target.closest(".params-pane")) {
         updateScaleAdvisor(state.activeMethod);
-        scheduleAutoStatRun(state.activeMethod);
       }
     });
 
