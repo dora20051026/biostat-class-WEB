@@ -624,6 +624,27 @@
   }
 
   function renderCleanColPicker() {
+    const singleSel = $("clean-single-col");
+    if (singleSel) {
+      const prevSingle = singleSel.value;
+      singleSel.innerHTML = "";
+      state.summary.schema.forEach((col) => {
+        const opt = document.createElement("option");
+        opt.value = col.name;
+        opt.textContent = `${col.name} (NA: ${col.missing_n})`;
+        singleSel.appendChild(opt);
+      });
+      const colNames = state.summary.schema.map((c) => c.name);
+      if (prevSingle && colNames.includes(prevSingle)) {
+        singleSel.value = prevSingle;
+      } else if (colNames.includes("MSLN")) {
+        singleSel.value = "MSLN";
+      } else {
+        const firstMiss = state.summary.schema.find((c) => c.missing_n > 0);
+        if (firstMiss) singleSel.value = firstMiss.name;
+      }
+    }
+
     const picker = $("clean-col-picker");
     const prevChecked = new Set(
       Array.from(picker.querySelectorAll("input:checked")).map((i) => i.value)
@@ -3006,8 +3027,11 @@
     async function applyCleaningInBackground() {
       if (!state.summary) return;
       const strategy = $("clean-strategy").value;
-      const scope = $("clean-scope").value;
-      const selectedCols = Array.from($("clean-col-picker").querySelectorAll("input:checked")).map((i) => i.value);
+      const scopeRaw = $("clean-scope").value;
+      const scope = scopeRaw === "single" ? "selected" : scopeRaw;
+      const selectedCols = scopeRaw === "single"
+        ? [$("clean-single-col").value].filter(Boolean)
+        : Array.from($("clean-col-picker").querySelectorAll("input:checked")).map((i) => i.value);
       const constVal = $("clean-constant-val").value;
       if (strategy === "impute_constant" && constVal.trim() === "") return;
 
@@ -3045,8 +3069,21 @@
       applyCleaningInBackground();
     });
     $("clean-scope").addEventListener("change", (e) => {
-      $("clean-col-picker").classList.toggle("hidden", e.target.value !== "selected");
+      const val = e.target.value;
+      $("clean-single-wrap").classList.toggle("hidden", val !== "single");
+      $("clean-picker-wrap").classList.toggle("hidden", val !== "selected");
       applyCleaningInBackground();
+    });
+    $("clean-single-col").addEventListener("change", () => {
+      if ($("clean-scope").value === "single") applyCleaningInBackground();
+    });
+    $("btn-clean-uncheck-all").addEventListener("click", () => {
+      $("clean-col-picker").querySelectorAll("input").forEach((inp) => { inp.checked = false; });
+    });
+    $("btn-clean-check-missing").addEventListener("click", () => {
+      const missCols = new Set((state.summary?.schema || []).filter((c) => c.missing_n > 0).map((c) => c.name));
+      $("clean-col-picker").querySelectorAll("input").forEach((inp) => { inp.checked = missCols.has(inp.value); });
+      if ($("clean-scope").value === "selected") applyCleaningInBackground();
     });
     $("clean-constant-val").addEventListener("change", () => {
       if ($("clean-strategy").value === "impute_constant") {
@@ -3066,7 +3103,8 @@
         $("clean-strategy").value = "pairwise";
         $("clean-scope").value = "all";
         $("clean-col-picker").innerHTML = "";
-        $("clean-col-picker").classList.add("hidden");
+        $("clean-single-wrap").classList.add("hidden");
+        $("clean-picker-wrap").classList.add("hidden");
         $("clean-constant-wrap").classList.add("hidden");
         state.summary = res.summary;
         state.previewPage = 1;

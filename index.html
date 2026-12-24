@@ -256,11 +256,23 @@
                 <label for="clean-scope">套用範圍</label>
                 <select id="clean-scope" class="select-input">
                   <option value="all">全部欄位</option>
-                  <option value="selected">僅套用於下方勾選欄位</option>
+                  <option value="single">僅針對單一欄位（快速選擇）</option>
+                  <option value="selected">自訂勾選多個欄位</option>
                 </select>
               </div>
 
-              <div id="clean-col-picker" class="col-checkbox-list hidden"></div>
+              <div id="clean-single-wrap" class="form-group hidden">
+                <label for="clean-single-col">選擇欲清理之單一欄位</label>
+                <select id="clean-single-col" class="select-input"></select>
+              </div>
+
+              <div id="clean-picker-wrap" class="hidden">
+                <div class="btn-row" style="margin-bottom:6px;">
+                  <button id="btn-clean-uncheck-all" class="btn btn-ghost btn-sm" type="button">全不選</button>
+                  <button id="btn-clean-check-missing" class="btn btn-ghost btn-sm" type="button">全選有缺失欄位</button>
+                </div>
+                <div id="clean-col-picker" class="col-checkbox-list"></div>
+              </div>
 
               <div class="btn-row">
                 <button id="btn-apply-clean" class="btn btn-primary">套用清理</button>
